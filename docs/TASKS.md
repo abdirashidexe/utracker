@@ -1,0 +1,81 @@
+# Ayna – Task Tracker
+
+## Phases
+
+- [x] **Phase 1 – Scaffold**
+  Workspaces, tooling, CI, env examples, README, AGENTS.md, TASKS.md,
+  DECISIONS.md and DEVICE_QA.md. Every native module installed and configured.
+  Ends with typecheck + lint + tests passing.
+
+- [ ] **Phase 2 – Server**
+  Schema, auth, join, visibility, positions, retention. All section-5 security
+  tests. `docs/DEPLOY.md` (HTTPS + backups). Fake-data seed script.
+
+- [ ] **Phase 3 – Prove location**
+  *(Test on real phones after this phase.)*
+  Disclosure screen, permissions, create/join flow, foreground + background
+  sharing, offline queue – shown on a bare list screen.
+  _QA gate: two locked phones on mobile data keep updating._
+
+- [ ] **Phase 4 – Real UI**
+  *(App must be runnable after this phase.)*
+  Onboarding, QR, roster, statuses, map.
+
+- [ ] **Phase 5 – Alerts**
+  *(App must be runnable after this phase.)*
+  I'm lost, meeting point, Find, push notifications.
+
+- [ ] **Phase 6 – Groups**
+  Headcount and no-phone members.
+
+- [ ] **Phase 7 – Harden**
+  Arabic + RTL pass, failure states, delete-my-data, privacy policy link.
+  DEVICE_QA.md scripts. `docs/STORE_READINESS.md`.
+
+---
+
+## Needs me
+
+The following items require your accounts, keys or money. They block the
+first EAS build; nothing else can proceed without them.
+
+1. **Expo account**
+   ```powershell
+   npm install -g eas-cli
+   eas login
+   cd apps/mobile
+   eas init          # links to your Expo project; paste the projectId into .env
+   ```
+
+2. **Google Maps Android API key**
+   - Create a key in [Google Cloud Console](https://console.cloud.google.com)
+     with the Maps SDK for Android enabled.
+   - Restrict it to your Android package `com.kasrah.ayna`.
+   - Store it as an EAS environment variable:
+     ```powershell
+     eas env:create --scope project --name GOOGLE_MAPS_API_KEY --value <key>
+     ```
+   - Add a `google-services.json` with the key to `apps/mobile/` (gitignored).
+
+3. **Firebase project (for push notifications)**
+   - Create a project at [console.firebase.google.com](https://console.firebase.google.com).
+   - Download `google-services.json` and place it in `apps/mobile/`.
+   - Upload the FCM V1 service-account JSON key:
+     ```powershell
+     cd apps/mobile
+     eas credentials          # select Android → FCM V1 → upload JSON file
+     ```
+
+4. **Apple Developer account** (for iOS dev builds through EAS)
+   - Enrol at [developer.apple.com](https://developer.apple.com).
+   - EAS handles provisioning profiles automatically on first iOS build.
+
+5. **EAS build commands** (after completing steps 1–4):
+   ```powershell
+   cd apps/mobile
+   eas build --profile development --platform android
+   # For iOS (runs on EAS cloud macOS runner):
+   eas build --profile development --platform ios
+   # Then start the dev client locally:
+   npx expo start --dev-client
+   ```
