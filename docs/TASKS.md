@@ -7,7 +7,7 @@
   DECISIONS.md and DEVICE_QA.md. Every native module installed and configured.
   Ends with typecheck + lint + tests passing.
 
-- [ ] **Phase 2 – Server**
+- [x] **Phase 2 – Server**
   Schema, auth, join, visibility, positions, retention. All section-5 security
   tests. `docs/DEPLOY.md` (HTTPS + backups). Fake-data seed script.
 
@@ -79,3 +79,8 @@ first EAS build; nothing else can proceed without them.
    # Then start the dev client locally:
    npx expo start --dev-client
    ```
+
+6. **VPS + domain** (needed before the phase-3 walking test)
+   - Any Ubuntu 22.04 VPS (DigitalOcean, Hetzner, etc.).
+   - Point a domain's A record at the VPS IP.
+   - Follow [docs/DEPLOY.md](docs/DEPLOY.md) step-by-step.

@@ -73,3 +73,162 @@ export const PositionPayloadSchema = z.object({
 });
 
 export type PositionPayload = z.infer<typeof PositionPayloadSchema>;
+
+// ---------------------------------------------------------------------------
+// normalizeJoinCode – strip spaces / dashes / other non-alphanumeric chars
+// and uppercase.  Lets users type "AB CD-12 34" and still get "ABCD1234".
+// ---------------------------------------------------------------------------
+
+export function normalizeJoinCode(code: string): string {
+  return code.replace(/[^A-Za-z0-9]/g, "").toUpperCase();
+}
+
+// ---------------------------------------------------------------------------
+// Name / phone primitives
+// ---------------------------------------------------------------------------
+
+export const NameSchema = z.string().min(1).max(60).trim();
+export type Name = z.infer<typeof NameSchema>;
+
+export const PhoneSchema = z.string().min(1).max(30).trim();
+export type Phone = z.infer<typeof PhoneSchema>;
+
+// ---------------------------------------------------------------------------
+// Request body schemas  (all .strict() – extra keys cause a 400)
+// ---------------------------------------------------------------------------
+
+/** POST /groups */
+export const CreateGroupSchema = z
+  .object({
+    /** Display name, e.g. "Al-Rashidi Family". */
+    name: NameSchema,
+    type: GroupTypeSchema,
+    /** Unix ms; must be in the future, max 90 days out. Validated in route. */
+    trip_ends_at: z.number().int().positive(),
+    creator_name: NameSchema,
+    creator_phone: PhoneSchema,
+    hotel_name: z
+      .string()
+      .max(120)
+      .trim()
+      .nullish()
+      .transform((v) => v || null),
+    hotel_name_ar: z
+      .string()
+      .max(120)
+      .trim()
+      .nullish()
+      .transform((v) => v || null),
+    hotel_address: z
+      .string()
+      .max(255)
+      .trim()
+      .nullish()
+      .transform((v) => v || null),
+    hotel_address_ar: z
+      .string()
+      .max(255)
+      .trim()
+      .nullish()
+      .transform((v) => v || null),
+  })
+  .strict();
+export type CreateGroupBody = z.infer<typeof CreateGroupSchema>;
+
+/** POST /groups/join */
+export const JoinBodySchema = z
+  .object({
+    /** Raw join code; route handler normalises and validates it. */
+    code: z.string().min(1).max(20),
+    name: NameSchema,
+    phone: PhoneSchema,
+  })
+  .strict();
+export type JoinBody = z.infer<typeof JoinBodySchema>;
+
+/** PATCH /group */
+export const UpdateGroupSchema = z
+  .object({
+    /** Must be later than the current trip_ends_at. */
+    trip_ends_at: z.number().int().positive().optional(),
+    hotel_name: z.string().max(120).trim().nullable().optional(),
+    hotel_name_ar: z.string().max(120).trim().nullable().optional(),
+    hotel_address: z.string().max(255).trim().nullable().optional(),
+    hotel_address_ar: z.string().max(255).trim().nullable().optional(),
+  })
+  .strict();
+export type UpdateGroupBody = z.infer<typeof UpdateGroupSchema>;
+
+/** PATCH /me */
+export const UpdateMeSchema = z
+  .object({
+    paused: z.boolean().optional(),
+    background_allowed: z.boolean().optional(),
+  })
+  .strict();
+export type UpdateMeBody = z.infer<typeof UpdateMeSchema>;
+
+/** PATCH /members/:id  – leader only */
+export const UpdateMemberSchema = z
+  .object({
+    /** Promote to co-leader or demote back to member. */
+    role: z.enum(["co_leader", "member"]),
+  })
+  .strict();
+export type UpdateMemberBody = z.infer<typeof UpdateMemberSchema>;
+
+// ---------------------------------------------------------------------------
+// Response types  (shared between server and mobile)
+// ---------------------------------------------------------------------------
+
+export interface PositionView {
+  lat: number;
+  lng: number;
+  accuracy: number | null;
+  altitude: number | null;
+  battery_level: number | null;
+  /** Server-corrected fix time (Unix ms). */
+  fix_time: number;
+  /** When the server received this fix (Unix ms). */
+  received_at: number;
+}
+
+export interface MemberView {
+  id: number;
+  name: string;
+  phone: string;
+  role: Role;
+  paused: boolean;
+  background_allowed: boolean;
+  /** null = member has never shared a position. */
+  position: PositionView | null;
+}
+
+export interface GroupView {
+  id: number;
+  name: string;
+  type: GroupType;
+  /** null = this member cannot see the join code. */
+  join_code: string | null;
+  trip_ends_at: number;
+  hotel_name: string | null;
+  hotel_name_ar: string | null;
+  hotel_address: string | null;
+  hotel_address_ar: string | null;
+}
+
+export interface GetGroupResponse {
+  group: GroupView;
+  me: MemberView;
+  members: MemberView[];
+  /** Server's current time (Unix ms); use to compute position age. */
+  server_time: number;
+}
+
+export interface CreateGroupResponse {
+  token: string;
+  member: MemberView;
+  group: GroupView;
+}
+
+export type JoinResponse = CreateGroupResponse;

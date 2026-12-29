@@ -1,11 +1,47 @@
 import express from "express";
+import { Db } from "./db";
+import { JoinRateLimiter } from "./rateLimit";
 import healthRouter from "./routes/health";
+import { makeGroupsRouter } from "./routes/groups";
+import { makeGroupRouter } from "./routes/group";
+import { makeMeRouter } from "./routes/me";
+import { makeMembersRouter } from "./routes/members";
+import { notFound, errorHandler } from "./errors";
 
-const app = express();
+export interface AppOptions {
+  db: Db;
+  now?: () => number;
+  trustProxy?: boolean;
+  rateLimiter?: JoinRateLimiter;
+}
 
-app.use(express.json());
-app.use(express.urlencoded({ extended: false }));
+export function createApp({
+  db,
+  now = () => Date.now(),
+  trustProxy = false,
+  rateLimiter,
+}: AppOptions) {
+  const app = express();
 
-app.use("/health", healthRouter);
+  if (trustProxy) {
+    app.set("trust proxy", 1);
+  }
 
-export default app;
+  app.use(express.json());
+  app.use(express.urlencoded({ extended: false }));
+
+  const limiter = rateLimiter ?? new JoinRateLimiter();
+
+  app.use("/health", healthRouter);
+  app.use("/groups", makeGroupsRouter(db, now, limiter));
+  app.use("/group", makeGroupRouter(db, now));
+  app.use("/me", makeMeRouter(db, now));
+  app.use("/members", makeMembersRouter(db));
+
+  app.use(notFound);
+  app.use(errorHandler);
+
+  return app;
+}
+
+export default createApp;

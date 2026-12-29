@@ -4,6 +4,110 @@ Entries are newest-first. Hard-to-undo decisions are tagged **REVIEW**.
 
 ---
 
+## Phase 2 – Server
+
+### Production runtime: `tsx src/index.ts` (no compile step)
+**What:** `tsx` is moved to `dependencies`; the `build` script is removed.
+The `start` script runs `tsx src/index.ts` directly, and PM2 uses
+`npm run start`.
+**Why:** `tsc --build` can't load the TypeScript-source `@ayna/shared`
+workspace package via the `paths` alias; keeping a dist/ folder would
+require a build step in CI and on the VPS. `tsx` resolves workspaces and
+runs TypeScript natively at negligible startup cost on a server process.
+**How to undo:** Add back a `build` script that compiles `src/` to `dist/`
+with `paths` replaced by real relative paths, and change `start` to
+`node dist/index.js`.
+
+---
+
+### SHA-256 for token hashing
+**What:** Device tokens are hashed with SHA-256 before storage.
+**Why:** Tokens are 32 random bytes (256-bit entropy). A slow hash
+(bcrypt, argon2) adds latency on every request with no meaningful security
+benefit because an attacker who can read the DB already has everything.
+SHA-256 is fast and correct here.
+**How to undo:** Replace `hashToken` in `auth.ts` with a bcrypt hash and
+update the lookup to compare with `bcrypt.compare`.
+
+---
+
+### In-house join rate limiter
+**What:** `rateLimit.ts` implements a per-IP, in-memory counter of FAILED
+join attempts.  10 failures per 15 min per IP trigger a 429.  Only failures
+count; successful joins do not.  State resets on restart.
+**Why:** Avoids adding `express-rate-limit` as a dependency.  The injectable
+clock makes it fully testable.  In-memory is acceptable: a brief restart
+doesn't help an attacker (8-char Crockford codes have ~656 billion combos).
+**How to undo:** Replace with `express-rate-limit` + a Redis store for
+multi-process or multi-server deployments.
+
+---
+
+### Group requires a display name
+**What:** `CreateGroupSchema` requires a `name` field (1–60 chars).
+**Why:** The spec implies groups need a human-readable label (shown in the
+roster header).  The spec doesn't explicitly name the field; "name" is the
+obvious choice.
+**How to undo:** Remove the field from the schema and DB.
+
+---
+
+### Rejoining with the same phone creates a new member row
+**What:** `POST /groups/join` always inserts a new member regardless of
+whether the phone number already exists in that group.
+**Why:** No upsert logic avoids accidental privilege escalation (a re-joining
+attempt can't take over a co-leader's token).  Leaders can remove the ghost.
+**How to undo:** Add a UNIQUE(group_id, phone) constraint and handle the
+conflict in the join route.
+
+---
+
+### Leader-leaves promotion rules
+**What:**
+- Tour group, leader leaves with at least one co-leader → oldest co-leader
+  becomes leader.
+- Tour group, leader leaves with no co-leader and other members remain → 409
+  (must add a co-leader first).
+- Tour group, leader is the only member → group is deleted.
+- Family group, no co-leader, other members remain → oldest member promoted.
+**Why:** Someone must always be responsible for a Tour group.  Family groups
+are more informal; the eldest member takes over automatically.
+**How to undo:** Change the 409 to allow group-leader-less tours and add a
+"headless" group state.
+
+---
+
+### trip_ends_at: milliseconds, future-only, capped at 90 days
+**What:** Trip end dates are Unix milliseconds, must be in the future at
+creation, may only be extended (not shortened) in PATCH /group, and are
+capped at 90 days from now.
+**Why:** Milliseconds match JS `Date.now()`.  Future-only and 90-day cap
+prevent accidentally creating long-lived groups that waste retention.
+**How to undo:** Remove the cap or allow shortening in `routes/group.ts`.
+
+---
+
+### REVIEW – Backups outlive "leave deletes at once"
+**What:** `npm run backup` keeps 7 days of database snapshots.  A member's
+data is in backups for up to 7 days after they delete it via `DELETE /me`.
+**Why:** Backups are essential for server recovery and must cover the same
+7-day post-trip retention window.
+**How to undo:** Shorten `KEEP_DAYS` in `scripts/backup.ts` or implement
+per-member data deletion in backups (complex).
+
+---
+
+### Four route files instead of three
+**What:** `routes/group.ts` was added for the `/group` prefix alongside
+`routes/groups.ts` for `/groups`.
+**Why:** Each file maps to one URL prefix; mixing `/groups` (public) and
+`/group` (authenticated, same-user) in one file would require exporting two
+routers from one module.
+**How to undo:** Merge the two files and export `{ groupsRouter, groupRouter }`
+from one `routes/groups.ts`.
+
+---
+
 ## Phase 1 – Scaffold
 
 ### REVIEW – Bundle ID: `com.kasrah.ayna`
