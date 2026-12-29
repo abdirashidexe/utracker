@@ -4,6 +4,101 @@ Entries are newest-first. Hard-to-undo decisions are tagged **REVIEW**.
 
 ---
 
+## Phase 3 – Prove location
+
+### Custom entry point for background task registration
+**What:** `apps/mobile/index.ts` replaces `expo-router/entry` as `main` in
+`package.json`.  It imports `./src/location/task` before
+`expo-router/entry` so the task executor is registered at module load time.
+**Why:** The headless JS runtime (used for background wakes) does not mount
+any React components.  `TaskManager.defineTask` must be called before the
+runtime tries to look up the task by name.  Expo's docs recommend this
+pattern.
+**How to undo:** Remove `index.ts` and restore `"main": "expo-router/entry"`
+in `package.json`.  Move the task import into a component that mounts early.
+
+---
+
+### metro.config.js added in Phase 3
+**What:** A `metro.config.js` was added that sets `watchFolders` to the
+workspace root and adds the workspace root's `node_modules` to
+`resolver.nodeModulesPaths`.
+**Why:** Metro, by default, only watches the project folder.  Without this
+config, Metro does not detect changes in `packages/shared` during development,
+and may fail to resolve `@ayna/shared` in certain environments.
+**How to undo:** Delete `metro.config.js`; Metro falls back to its defaults.
+CNG builds and EAS builds use Expo's internal Metro config which does handle
+workspaces, so this only matters for the local dev server.
+
+---
+
+### Android heartbeat via JavaScript, not OS-level filter
+**What:** `startLocationUpdatesAsync` uses `distanceInterval: 0` and
+`timeInterval: 60_000` on Android.  The 25 m / 4 min filter is applied in
+`shouldSend()` in JavaScript, not by the OS.
+**Why:** Setting a non-zero `distanceInterval` on Android would prevent the
+OS from waking the task for a stationary user, making them appear Stale even
+if their phone is on and connected.  The JS filter runs only when the OS
+wakes the task (every 60 s), so battery cost is low.
+**How to undo:** Set `distanceInterval: DISTANCE_FILTER_M` and remove the
+`shouldSend` call in `task.ts`.
+
+---
+
+### No iOS background heartbeat when stationary
+**What:** iOS does not wake the background location task when the user is
+completely still (even with `distanceInterval: 0`).  No workaround is
+implemented.
+**Why:** A proper iOS background heartbeat requires `setInterval` in a
+background fetch task, which is a separate Expo module and adds complexity.
+The foreground heartbeat in `startForegroundHeartbeat()` covers the app-open
+case.  If the user locks their phone without moving, their dot will age; this
+is acceptable until Phase 5 adds push-triggered re-pings.
+**How to undo:** Add `expo-background-fetch` and schedule a periodic task.
+
+---
+
+### Trip length entered in days (no date-picker dependency)
+**What:** The create-group form uses +/- stepper buttons for days (1–90).
+**Why:** A date-picker would add a dependency and complicate RTL handling.
+Days is what the user actually wants to specify.  The server-side `trip_ends_at`
+is computed as `Date.now() + days * 86400000`.
+**How to undo:** Replace the stepper with a `DateTimePicker` component in
+Phase 4.
+
+---
+
+### Hotel fields deferred to Phase 4
+**What:** The create-group form does not include hotel name/address fields.
+They are sent as `null` to the server.
+**Why:** Phase 3 is a minimal proof; hotel display requires the roster UI
+(Phase 4).  The schema already supports these fields.
+**How to undo:** Add four text fields to `create.tsx`.
+
+---
+
+### HTTPS-only for preview builds; dev builds still use localhost
+**What:** The development EAS profile points at `http://localhost:3000`.
+The preview profile reads `EXPO_PUBLIC_API_URL` from an EAS environment
+variable (must be HTTPS).
+**Why:** Android and iOS block plain-HTTP requests to non-localhost addresses
+(`cleartext` traffic policy).  The dev server runs on the same machine as
+Metro, so `localhost` is fine.  Walking tests require a real phone on mobile
+data, so they must use the HTTPS VPS.
+**How to undo:** Add an `android.usesCleartextTraffic: true` manifest flag
+(not recommended).
+
+---
+
+### No Android 13+ notification permission prompt until Phase 5
+**What:** `expo-notifications` permission is not requested in Phase 3.
+**Why:** No push notifications are sent yet.  Requesting permission before
+the feature exists is confusing and wastes the one-time prompt.
+**How to undo:** Call `requestPermissionsAsync()` from `expo-notifications`
+in Phase 5's setup flow.
+
+---
+
 ## Phase 2 – Server
 
 ### Production runtime: `tsx src/index.ts` (no compile step)

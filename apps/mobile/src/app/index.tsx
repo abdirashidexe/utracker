@@ -1,41 +1,27 @@
-import { StyleSheet, Text, View } from "react-native";
-import { SafeAreaView } from "react-native-safe-area-context";
-import { useTranslation } from "react-i18next";
+/**
+ * Root entry – decides whether to show Welcome (new user) or the Group
+ * screen (returning user with a saved token).
+ */
+import { Redirect } from "expo-router";
+import { useEffect, useState } from "react";
+import { View } from "react-native";
+import { loadToken } from "../session/storage";
 
-export default function HomeScreen() {
-  const { t } = useTranslation();
-  return (
-    <SafeAreaView style={styles.container}>
-      <View style={styles.inner}>
-        <Text style={styles.title}>{t("welcome.title")}</Text>
-        <Text style={styles.subtitle}>{t("welcome.subtitle")}</Text>
-      </View>
-    </SafeAreaView>
-  );
+export default function Root() {
+  const [destination, setDestination] = useState<
+    "/welcome" | "/group" | null
+  >(null);
+
+  useEffect(() => {
+    void loadToken().then((t) => {
+      setDestination(t ? "/group" : "/welcome");
+    });
+  }, []);
+
+  if (destination === null) {
+    // Brief loading state while SecureStore resolves.
+    return <View style={{ flex: 1, backgroundColor: "#fff" }} />;
+  }
+
+  return <Redirect href={destination} />;
 }
-
-const styles = StyleSheet.create({
-  container: {
-    flex: 1,
-    backgroundColor: "#fff",
-  },
-  inner: {
-    flex: 1,
-    alignItems: "center",
-    justifyContent: "center",
-    paddingHorizontal: 24,
-  },
-  // 32 pt title, 18 pt subtitle – meets SPEC §7 "body text 18 pt or larger"
-  title: {
-    fontSize: 32,
-    fontWeight: "bold",
-    color: "#000",
-    textAlign: "center",
-  },
-  subtitle: {
-    fontSize: 18,
-    marginTop: 12,
-    color: "#555",
-    textAlign: "center",
-  },
-});

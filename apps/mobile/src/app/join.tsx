@@ -1,0 +1,126 @@
+/**
+ * Join-group form.
+ *
+ * Fields: 8-character join code, your name, phone.
+ * The code is normalised (strip spaces/dashes, uppercase) before submission.
+ */
+import { ScrollView, StyleSheet, Text } from "react-native";
+import { SafeAreaView } from "react-native-safe-area-context";
+import { useRouter } from "expo-router";
+import { useState } from "react";
+import { useTranslation } from "react-i18next";
+import { normalizeJoinCode } from "@ayna/shared";
+import { api } from "../api/client";
+import { saveToken, saveGroupCache } from "../session/storage";
+import { Button } from "../ui/Button";
+import { TextField } from "../ui/TextField";
+
+export default function JoinScreen() {
+  const { t } = useTranslation();
+  const router = useRouter();
+
+  const [code, setCode] = useState("");
+  const [name, setName] = useState("");
+  const [phone, setPhone] = useState("");
+  const [loading, setLoading] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+
+  const handleJoin = async () => {
+    setError(null);
+    if (!code.trim() || !name.trim() || !phone.trim()) {
+      setError(t("common.requiredFields"));
+      return;
+    }
+
+    setLoading(true);
+    try {
+      const result = await api.joinGroup({
+        code: normalizeJoinCode(code),
+        name: name.trim(),
+        phone: phone.trim(),
+      });
+
+      await saveToken(result.token);
+      await saveGroupCache({
+        group: result.group,
+        me: result.member,
+        members: [],
+        server_time: Date.now(),
+      });
+
+      router.replace("/disclosure");
+    } catch (err) {
+      const msg = err instanceof Error ? err.message : t("common.error");
+      setError(msg);
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  return (
+    <SafeAreaView style={styles.safe}>
+      <ScrollView
+        contentContainerStyle={styles.inner}
+        keyboardShouldPersistTaps="handled"
+      >
+        <Text style={styles.title}>{t("join.title")}</Text>
+
+        <TextField
+          label={t("join.code")}
+          value={code}
+          onChangeText={setCode}
+          placeholder={t("join.codePlaceholder")}
+          autoCapitalize="characters"
+          maxLength={20}
+          autoCorrect={false}
+        />
+
+        <TextField
+          label={t("join.yourName")}
+          value={name}
+          onChangeText={setName}
+          placeholder={t("join.yourNamePlaceholder")}
+          maxLength={60}
+          autoCapitalize="words"
+        />
+
+        <TextField
+          label={t("join.phone")}
+          value={phone}
+          onChangeText={setPhone}
+          placeholder={t("join.phonePlaceholder")}
+          keyboardType="phone-pad"
+          maxLength={30}
+        />
+
+        {error ? <Text style={styles.errorText}>{error}</Text> : null}
+
+        <Button
+          label={t("join.button")}
+          onPress={() => void handleJoin()}
+          loading={loading}
+          style={styles.submitBtn}
+        />
+
+        <Button
+          label={t("common.back")}
+          onPress={() => router.back()}
+          variant="secondary"
+        />
+      </ScrollView>
+    </SafeAreaView>
+  );
+}
+
+const styles = StyleSheet.create({
+  safe: { flex: 1, backgroundColor: "#fff" },
+  inner: { paddingHorizontal: 24, paddingTop: 32, paddingBottom: 48 },
+  title: {
+    fontSize: 28,
+    fontWeight: "bold",
+    color: "#000",
+    marginBottom: 24,
+  },
+  errorText: { color: "#c00", fontSize: 16, marginBottom: 12 },
+  submitBtn: { marginTop: 8, marginBottom: 12 },
+});

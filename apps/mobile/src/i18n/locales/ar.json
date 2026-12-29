@@ -3,6 +3,82 @@
   "loading": "جارٍ التحميل…",
   "welcome": {
     "title": "أين",
-    "subtitle": "ابقَ على تواصل مع مجموعتك."
+    "subtitle": "ابقَ على تواصل مع مجموعتك.",
+    "create": "إنشاء مجموعة",
+    "join": "الانضمام إلى مجموعة"
+  },
+  "create": {
+    "title": "إنشاء مجموعة",
+    "groupName": "اسم المجموعة",
+    "groupNamePlaceholder": "مثال: عائلة الراشدي",
+    "type": "نوع المجموعة",
+    "family": "عائلة",
+    "tour": "جولة",
+    "tripLength": "مدة الرحلة",
+    "days": "أيام",
+    "yourName": "اسمك",
+    "yourNamePlaceholder": "مثال: أحمد الراشدي",
+    "phone": "رقم الهاتف",
+    "phonePlaceholder": "+966 5xx xxx xxxx",
+    "button": "إنشاء المجموعة"
+  },
+  "join": {
+    "title": "الانضمام إلى مجموعة",
+    "code": "رمز المجموعة",
+    "codePlaceholder": "رمز مكوّن من 8 أحرف",
+    "yourName": "اسمك",
+    "yourNamePlaceholder": "مثال: أحمد الراشدي",
+    "phone": "رقم الهاتف",
+    "phonePlaceholder": "+966 5xx xxx xxxx",
+    "button": "الانضمام"
+  },
+  "disclosure": {
+    "title": "قبل مشاركة موقعك",
+    "shared": "ما الذي تتم مشاركته",
+    "sharedItems": "موقعك ومستوى البطارية.",
+    "whoSees": "من يستطيع رؤيته",
+    "whoSeesFamily": "يرى جميع أفراد مجموعتك بعضهم البعض.",
+    "whoSeesTourLeader": "بصفتك قائدًا، ترى جميع الأعضاء.",
+    "whoSeesTourMember": "ترى القادة فقط.",
+    "whenStops": "متى يتوقف",
+    "whenStopsText": "عند مغادرة المجموعة أو انتهاء الرحلة.",
+    "settingsNote": "يمكنك تغيير هذا في أي وقت في",
+    "openSettings": "الإعدادات",
+    "continue": "متابعة",
+    "alwaysTitle": "مشاركة الموقع في الخلفية",
+    "alwaysExplain": "للظهور على الخريطة عند قفل الهاتف، اختر «دائمًا» في الحوار التالي. إن تخطيت هذه الخطوة، سيتم تحديث موقعك فقط عندما يكون التطبيق مفتوحًا.",
+    "enableAlways": "تفعيل الوصول في الخلفية",
+    "skipAlways": "أثناء فتح التطبيق فقط"
+  },
+  "group": {
+    "shareCode": "مشاركة الرمز",
+    "sharingBackground": "جارٍ المشاركة — حتى عند إغلاق التطبيق",
+    "sharingForeground": "يتحدث فقط أثناء فتح التطبيق",
+    "sharingOff": "تم إيقاف الموقع",
+    "openSettings": "فتح الإعدادات",
+    "lastSent": "آخر إرسال {{time}}",
+    "pendingFix": "تحديث واحد بانتظار الإشارة",
+    "offline": "غير متصل — يعرض معلومات من {{time}}",
+    "offlineNoCache": "غير متصل — لا توجد بيانات محفوظة",
+    "leave": "مغادرة المجموعة",
+    "leaveConfirm": "هل أنت متأكد من رغبتك في مغادرة المجموعة؟",
+    "leaveCancel": "إلغاء",
+    "leaveConfirmButton": "مغادرة",
+    "neverSeen": "لم يُشاهَد",
+    "lastSeen": "آخر ظهور {{time}}",
+    "paused": "متوقف مؤقتًا",
+    "stale": "قديم",
+    "aging": "يتقادم",
+    "fresh": "حديث",
+    "foregroundOnly": "يتحدث فقط أثناء فتح التطبيق"
+  },
+  "common": {
+    "loading": "جارٍ التحميل…",
+    "error": "حدث خطأ ما. يرجى المحاولة مجددًا.",
+    "requiredFields": "يرجى ملء جميع الحقول.",
+    "back": "رجوع",
+    "role_leader": "قائد",
+    "role_co_leader": "قائد مشارك",
+    "role_member": "عضو"
   }
 }

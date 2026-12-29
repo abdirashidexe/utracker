@@ -3,6 +3,82 @@
   "loading": "Loading…",
   "welcome": {
     "title": "Ayna",
-    "subtitle": "Stay connected with your group."
+    "subtitle": "Stay connected with your group.",
+    "create": "Create a group",
+    "join": "Join a group"
+  },
+  "create": {
+    "title": "Create group",
+    "groupName": "Group name",
+    "groupNamePlaceholder": "e.g. Al-Rashidi Family",
+    "type": "Group type",
+    "family": "Family",
+    "tour": "Tour",
+    "tripLength": "Trip length",
+    "days": "days",
+    "yourName": "Your name",
+    "yourNamePlaceholder": "e.g. Ahmed Al-Rashidi",
+    "phone": "Phone number",
+    "phonePlaceholder": "+966 5xx xxx xxxx",
+    "button": "Create group"
+  },
+  "join": {
+    "title": "Join group",
+    "code": "Group code",
+    "codePlaceholder": "8-character code",
+    "yourName": "Your name",
+    "yourNamePlaceholder": "e.g. Ahmed Al-Rashidi",
+    "phone": "Phone number",
+    "phonePlaceholder": "+966 5xx xxx xxxx",
+    "button": "Join group"
+  },
+  "disclosure": {
+    "title": "Before sharing your location",
+    "shared": "What is shared",
+    "sharedItems": "Your location and battery level.",
+    "whoSees": "Who can see it",
+    "whoSeesFamily": "Everyone in your group sees everyone.",
+    "whoSeesTourLeader": "As a leader, you see all members.",
+    "whoSeesTourMember": "You see only the leaders.",
+    "whenStops": "When it stops",
+    "whenStopsText": "When you leave the group or the trip ends.",
+    "settingsNote": "You can change this at any time in",
+    "openSettings": "Settings",
+    "continue": "Continue",
+    "alwaysTitle": "Share location in the background",
+    "alwaysExplain": "To appear on the map when your phone is locked, allow 'Always' in the next dialog. If you skip this, your location will only update while this app is open.",
+    "enableAlways": "Enable background access",
+    "skipAlways": "Only while app is open"
+  },
+  "group": {
+    "shareCode": "Share code",
+    "sharingBackground": "Sharing — also when the app is closed",
+    "sharingForeground": "Updates only while the app is open",
+    "sharingOff": "Location is off",
+    "openSettings": "Open settings",
+    "lastSent": "Last sent {{time}}",
+    "pendingFix": "1 update waiting for signal",
+    "offline": "Offline — showing info from {{time}}",
+    "offlineNoCache": "Offline — no cached data",
+    "leave": "Leave group",
+    "leaveConfirm": "Are you sure you want to leave this group?",
+    "leaveCancel": "Cancel",
+    "leaveConfirmButton": "Leave",
+    "neverSeen": "Never seen",
+    "lastSeen": "Last seen {{time}}",
+    "paused": "Paused",
+    "stale": "Stale",
+    "aging": "Aging",
+    "fresh": "Fresh",
+    "foregroundOnly": "Updates only while app open"
+  },
+  "common": {
+    "loading": "Loading…",
+    "error": "Something went wrong. Please try again.",
+    "requiredFields": "Please fill in all fields.",
+    "back": "Back",
+    "role_leader": "Leader",
+    "role_co_leader": "Co-leader",
+    "role_member": "Member"
   }
 }

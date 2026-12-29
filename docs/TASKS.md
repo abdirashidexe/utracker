@@ -11,7 +11,7 @@
   Schema, auth, join, visibility, positions, retention. All section-5 security
   tests. `docs/DEPLOY.md` (HTTPS + backups). Fake-data seed script.
 
-- [ ] **Phase 3 – Prove location**
+- [x] **Phase 3 – Prove location**
   *(Test on real phones after this phase.)*
   Disclosure screen, permissions, create/join flow, foreground + background
   sharing, offline queue – shown on a bare list screen.
@@ -84,3 +84,20 @@ first EAS build; nothing else can proceed without them.
    - Any Ubuntu 22.04 VPS (DigitalOcean, Hetzner, etc.).
    - Point a domain's A record at the VPS IP.
    - Follow [docs/DEPLOY.md](docs/DEPLOY.md) step-by-step.
+
+7. **API URL for preview builds** (needed for the phase-3 walking test)
+   The preview EAS profile reads `EXPO_PUBLIC_API_URL` from an EAS env var.
+   After deploying your server, set it:
+   ```powershell
+   cd apps/mobile
+   eas env:create --scope project --name EXPO_PUBLIC_API_URL `
+     --value https://your-domain.example.com
+   ```
+   Then build the walking-test APK:
+   ```powershell
+   eas build --profile preview --platform android
+   # iOS (EAS cloud):
+   eas build --profile preview --platform ios
+   ```
+   Install the APK directly (no Expo Go or dev client needed); it embeds the
+   JS bundle so it works over mobile data without a local Metro server.
