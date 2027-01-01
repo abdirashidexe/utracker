@@ -45,6 +45,8 @@ import { QrModal } from "../../ui/QrModal";
 import { Button } from "../../ui/Button";
 import { LostFooter } from "../../ui/LostFooter";
 import { OfflineBanner } from "../../ui/OfflineBanner";
+import { LanguagePicker } from "../../ui/LanguagePicker";
+import { RestartPrompt } from "../../ui/RestartPrompt";
 import { api } from "../../api/client";
 import { requestNotificationPermission, registerPushToken } from "../../alerts/push";
 
@@ -73,6 +75,7 @@ export default function RosterScreen() {
   const [alertsOn, setAlertsOn] = useState(true);
   const [findingId, setFindingId] = useState<number | null>(null);
   const [busy, setBusy] = useState(false);
+  const [needsRestart, setNeedsRestart] = useState(false);
 
   useEffect(() => {
     void Notifications.getPermissionsAsync().then((p) => setAlertsOn(p.granted));
@@ -352,6 +355,10 @@ export default function RosterScreen() {
     );
   };
 
+  if (needsRestart) {
+    return <RestartPrompt />;
+  }
+
   if (!data) {
     return (
       <SafeAreaView style={styles.safe}>
@@ -398,6 +405,8 @@ export default function RosterScreen() {
           </View>
 
           {renderMeeting()}
+
+          <LanguagePicker onNeedsRestart={() => setNeedsRestart(true)} />
 
           <Button
             label={t("group.leave")}
@@ -510,6 +519,8 @@ export default function RosterScreen() {
             ItemSeparatorComponent={() => <View style={styles.separator} />}
           />
         </View>
+
+        <LanguagePicker onNeedsRestart={() => setNeedsRestart(true)} />
 
         <Button label={t("group.leave")} onPress={leave} variant="danger" style={styles.leaveBtn} />
       </ScrollView>
