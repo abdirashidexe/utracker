@@ -96,6 +96,7 @@
     "minutes_ago": "{{count}} min ago",
     "never": "Never",
     "your_leader": "Your leader",
+    "meeting_point_heading": "Meeting Point",
     "meeting_point_none": "No meeting point set",
     "im_lost_stub": "I'm lost",
     "show_qr": "Show QR code",

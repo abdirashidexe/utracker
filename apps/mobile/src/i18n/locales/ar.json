@@ -96,6 +96,7 @@
     "minutes_ago": "منذ {{count}} دقيقة",
     "never": "لم يُشاهَد",
     "your_leader": "قائدك",
+    "meeting_point_heading": "نقطة التجمع",
     "meeting_point_none": "لم يُحدَّد نقطة التجمع بعد",
     "im_lost_stub": "لقد ضللت",
     "show_qr": "عرض رمز QR",

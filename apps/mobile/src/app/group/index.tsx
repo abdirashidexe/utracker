@@ -98,10 +98,14 @@ export default function RosterScreen() {
       statusText = t('group.sharingOff');
     }
 
+    const sentMins = lastSentAt != null ? minutesAgo(lastSentAt, renderTime) : null;
     const sentText =
-      lastSentAt != null
+      sentMins != null
         ? t('group.lastSent', {
-            time: `${minutesAgo(lastSentAt, renderTime)} min ago`,
+            time:
+              sentMins === 0
+                ? t('roster.just_now')
+                : t('roster.minutes_ago', { count: sentMins }),
           })
         : null;
 
@@ -132,7 +136,12 @@ export default function RosterScreen() {
       <View style={styles.offlineBanner}>
         <Text style={styles.offlineText}>
           {ageMin != null
-            ? t('group.offline', { time: `${ageMin} min ago` })
+            ? t('group.offline', {
+                time:
+                  ageMin === 0
+                    ? t('roster.just_now')
+                    : t('roster.minutes_ago', { count: ageMin }),
+              })
             : t('group.offlineNoCache')}
         </Text>
       </View>
@@ -185,7 +194,7 @@ export default function RosterScreen() {
           </View>
 
           {/* Meeting point placeholder */}
-          <Text style={styles.sectionHeading}>Meeting Point</Text>
+          <Text style={styles.sectionHeading}>{t('roster.meeting_point_heading')}</Text>
           <View style={styles.card}>
             <Text style={styles.placeholderText}>
               {t('roster.meeting_point_none')}
