@@ -29,15 +29,23 @@ const mockFetch = jest.fn() as jest.MockedFunction<typeof fetch>;
 // Helpers
 // ---------------------------------------------------------------------------
 
+function jsonHeaders(): Headers {
+  return {
+    get: (name: string) => (name.toLowerCase() === "content-type" ? "application/json" : null),
+  } as unknown as Headers;
+}
+
 function ok200(body: unknown) {
   return Promise.resolve({
     status: 200,
     ok: true,
+    headers: jsonHeaders(),
     json: () => Promise.resolve(body),
   } as Response);
 }
 
 function ok204() {
+  // 204 is handled before headers are read, so no headers needed.
   return Promise.resolve({ status: 204, ok: true } as Response);
 }
 
@@ -45,6 +53,7 @@ function err(status: number, body: unknown) {
   return Promise.resolve({
     status,
     ok: false,
+    headers: jsonHeaders(),
     json: () => Promise.resolve(body),
   } as Response);
 }
@@ -62,20 +71,14 @@ afterEach(() => {
 // ---------------------------------------------------------------------------
 
 test("adds Authorization header on authenticated requests", async () => {
-  mockFetch.mockReturnValue(
-    ok200({ group: {}, me: {}, members: [], server_time: 0 }),
-  );
+  mockFetch.mockReturnValue(ok200({ group: {}, me: {}, members: [], server_time: 0 }));
   await api.getGroup();
   const [, opts] = mockFetch.mock.calls[0] as [string, RequestInit];
-  expect((opts.headers as Record<string, string>)["Authorization"]).toBe(
-    "Bearer test-token-abc",
-  );
+  expect((opts.headers as Record<string, string>)["Authorization"]).toBe("Bearer test-token-abc");
 });
 
 test("omits Authorization header on unauthenticated requests (createGroup)", async () => {
-  mockFetch.mockReturnValue(
-    ok200({ token: "t", member: {}, group: {} }),
-  );
+  mockFetch.mockReturnValue(ok200({ token: "t", member: {}, group: {} }));
   await api.createGroup({
     name: "Test",
     type: "family",
@@ -88,9 +91,7 @@ test("omits Authorization header on unauthenticated requests (createGroup)", asy
     hotel_address_ar: null,
   });
   const [, opts] = mockFetch.mock.calls[0] as [string, RequestInit];
-  expect(
-    (opts.headers as Record<string, string>)["Authorization"],
-  ).toBeUndefined();
+  expect((opts.headers as Record<string, string>)["Authorization"]).toBeUndefined();
 });
 
 // ---------------------------------------------------------------------------
@@ -135,9 +136,7 @@ test("deleteMe resolves without calling json() on 204", async () => {
 // ---------------------------------------------------------------------------
 
 test("calls the correct URL", async () => {
-  mockFetch.mockReturnValue(
-    ok200({ group: {}, me: {}, members: [], server_time: 0 }),
-  );
+  mockFetch.mockReturnValue(ok200({ group: {}, me: {}, members: [], server_time: 0 }));
   await api.getGroup();
   const [url] = mockFetch.mock.calls[0] as [string];
   expect(url).toContain("/group");

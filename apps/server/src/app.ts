@@ -1,6 +1,7 @@
 import express from "express";
 import { Db } from "./db";
 import { JoinRateLimiter } from "./rateLimit";
+import { NoopPushSender, PushSender } from "./push";
 import healthRouter from "./routes/health";
 import { makeGroupsRouter } from "./routes/groups";
 import { makeGroupRouter } from "./routes/group";
@@ -13,6 +14,8 @@ export interface AppOptions {
   now?: () => number;
   trustProxy?: boolean;
   rateLimiter?: JoinRateLimiter;
+  /** Defaults to NoopPushSender (so tests never hit the network). */
+  pushSender?: PushSender;
 }
 
 export function createApp({
@@ -20,6 +23,7 @@ export function createApp({
   now = () => Date.now(),
   trustProxy = false,
   rateLimiter,
+  pushSender,
 }: AppOptions) {
   const app = express();
 
@@ -29,15 +33,19 @@ export function createApp({
 
   app.use(express.json());
   app.use(express.urlencoded({ extended: false }));
-  app.use((req, _res, next) => { console.log(`[req] ${req.method} ${req.url}`); next(); });
+  app.use((req, _res, next) => {
+    console.log(`[req] ${req.method} ${req.url}`);
+    next();
+  });
 
   const limiter = rateLimiter ?? new JoinRateLimiter();
+  const sender = pushSender ?? new NoopPushSender();
 
   app.use("/health", healthRouter);
   app.use("/groups", makeGroupsRouter(db, now, limiter));
   app.use("/group", makeGroupRouter(db, now));
-  app.use("/me", makeMeRouter(db, now));
-  app.use("/members", makeMembersRouter(db));
+  app.use("/me", makeMeRouter(db, now, sender));
+  app.use("/members", makeMembersRouter(db, now, sender));
 
   app.use(notFound);
   app.use(errorHandler);

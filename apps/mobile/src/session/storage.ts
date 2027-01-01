@@ -9,18 +9,18 @@
  *
  * SPEC §6: "store the token with keychainAccessible: AFTER_FIRST_UNLOCK"
  */
-import AsyncStorage from '@react-native-async-storage/async-storage';
-import * as SecureStore from 'expo-secure-store';
-import type { GetGroupResponse } from '@ayna/shared';
+import AsyncStorage from "@react-native-async-storage/async-storage";
+import * as SecureStore from "expo-secure-store";
+import type { GetGroupResponse } from "@ayna/shared";
 
 // ---------------------------------------------------------------------------
 // Keys
 // ---------------------------------------------------------------------------
 
-const TOKEN_KEY = 'auth_token';
-const GROUP_CACHE_KEY = 'group_cache';
-const TRIP_ENDS_AT_KEY = 'trip_ends_at';
-const SHARING_MODE_KEY = 'sharing_mode';
+const TOKEN_KEY = "auth_token";
+const GROUP_CACHE_KEY = "group_cache";
+const TRIP_ENDS_AT_KEY = "trip_ends_at";
+const SHARING_MODE_KEY = "sharing_mode";
 
 const SS_OPTS: SecureStore.SecureStoreOptions = {
   keychainAccessible: SecureStore.AFTER_FIRST_UNLOCK,
@@ -69,7 +69,7 @@ export async function loadTripEndsAt(): Promise<number | null> {
 // Sharing mode
 // ---------------------------------------------------------------------------
 
-export type SharingMode = 'background' | 'foreground_only' | 'off';
+export type SharingMode = "background" | "foreground_only" | "off";
 
 export async function saveSharingMode(mode: SharingMode): Promise<void> {
   await AsyncStorage.setItem(SHARING_MODE_KEY, mode);
@@ -77,8 +77,8 @@ export async function saveSharingMode(mode: SharingMode): Promise<void> {
 
 export async function loadSharingMode(): Promise<SharingMode> {
   const v = await AsyncStorage.getItem(SHARING_MODE_KEY);
-  if (v === 'background' || v === 'foreground_only') return v;
-  return 'off';
+  if (v === "background" || v === "foreground_only") return v;
+  return "off";
 }
 
 // ---------------------------------------------------------------------------
@@ -92,6 +92,8 @@ export async function clearSession(): Promise<void> {
       GROUP_CACHE_KEY,
       TRIP_ENDS_AT_KEY,
       SHARING_MODE_KEY,
+      "lost_alert",
+      "local_fix",
     ]),
   ]);
 }

@@ -3,34 +3,37 @@
 ## Phases
 
 - [x] **Phase 1 – Scaffold**
-  Workspaces, tooling, CI, env examples, README, AGENTS.md, TASKS.md,
-  DECISIONS.md and DEVICE_QA.md. Every native module installed and configured.
-  Ends with typecheck + lint + tests passing.
+      Workspaces, tooling, CI, env examples, README, AGENTS.md, TASKS.md,
+      DECISIONS.md and DEVICE_QA.md. Every native module installed and configured.
+      Ends with typecheck + lint + tests passing.
 
 - [x] **Phase 2 – Server**
-  Schema, auth, join, visibility, positions, retention. All section-5 security
-  tests. `docs/DEPLOY.md` (HTTPS + backups). Fake-data seed script.
+      Schema, auth, join, visibility, positions, retention. All section-5 security
+      tests. `docs/DEPLOY.md` (HTTPS + backups). Fake-data seed script.
 
 - [x] **Phase 3 – Prove location**
-  *(Test on real phones after this phase.)*
-  Disclosure screen, permissions, create/join flow, foreground + background
-  sharing, offline queue – shown on a bare list screen.
-  _QA gate: two locked phones on mobile data keep updating._
+      _(Test on real phones after this phase.)_
+      Disclosure screen, permissions, create/join flow, foreground + background
+      sharing, offline queue – shown on a bare list screen.
+      _QA gate: two locked phones on mobile data keep updating._
 
 - [x] **Phase 4 – Real UI**
-  *(App must be runnable after this phase.)*
-  Onboarding, QR, roster, statuses, map.
+      _(App must be runnable after this phase.)_
+      Onboarding, QR, roster, statuses, map.
 
-- [ ] **Phase 5 – Alerts**
-  *(App must be runnable after this phase.)*
-  I'm lost, meeting point, Find, push notifications.
+- [x] **Phase 5 – Alerts**
+      _(App must be runnable after this phase.)_
+      I'm lost, meeting point, Find, push notifications.
 
 - [ ] **Phase 6 – Groups**
-  Headcount and no-phone members.
+      Headcount and no-phone members.
 
 - [ ] **Phase 7 – Harden**
-  Arabic + RTL pass, failure states, delete-my-data, privacy policy link.
-  DEVICE_QA.md scripts. `docs/STORE_READINESS.md`.
+      Arabic + RTL pass, failure states, delete-my-data, privacy policy link.
+      DEVICE_QA.md scripts. `docs/STORE_READINESS.md`.
+      Offline roster: the cached `server_time` is frozen, so a green "Fresh"
+      member can stay green, and after a relaunch the offline banner can say
+      "Just now" for old data. Do not show a position as more current than it is.
 
 ---
 
@@ -40,6 +43,7 @@ The following items require your accounts, keys or money. They block the
 first EAS build; nothing else can proceed without them.
 
 1. **Expo account**
+
    ```powershell
    npm install -g eas-cli
    eas login
@@ -71,6 +75,7 @@ first EAS build; nothing else can proceed without them.
    - EAS handles provisioning profiles automatically on first iOS build.
 
 5. **EAS build commands** (after completing steps 1–4):
+
    ```powershell
    cd apps/mobile
    eas build --profile development --platform android
@@ -88,16 +93,27 @@ first EAS build; nothing else can proceed without them.
 7. **API URL for preview builds** (needed for the phase-3 walking test)
    The preview EAS profile reads `EXPO_PUBLIC_API_URL` from an EAS env var.
    After deploying your server, set it:
+
    ```powershell
    cd apps/mobile
    eas env:create --scope project --name EXPO_PUBLIC_API_URL `
      --value https://your-domain.example.com
    ```
+
    Then build the walking-test APK:
+
    ```powershell
    eas build --profile preview --platform android
    # iOS (EAS cloud):
    eas build --profile preview --platform ios
    ```
+
    Install the APK directly (no Expo Go or dev client needed); it embeds the
    JS bundle so it works over mobile data without a local Metro server.
+
+8. **FCM V1 key and server redeploy (Phase 5 push)**
+   - Confirm the FCM V1 service-account JSON is uploaded
+     (`eas credentials` → Android → FCM V1).
+   - Redeploy the Phase 5 server before testing I'm lost, Find and meeting
+     point. The live VPS still has the Phase 4 schema until you pull and
+     restart.

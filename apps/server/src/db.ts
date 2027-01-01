@@ -2,6 +2,7 @@ import Database from "better-sqlite3";
 import {
   GroupType,
   GroupView,
+  MeetingPointView,
   MemberView,
   PositionView,
   Role,
@@ -28,6 +29,11 @@ export interface GroupRow {
   hotel_address: string | null;
   hotel_address_ar: string | null;
   created_at: number;
+  // Phase 5 meeting-point columns
+  meeting_lat: number | null;
+  meeting_lng: number | null;
+  meeting_note: string;
+  meeting_set_at: number | null;
 }
 
 export interface MemberRow {
@@ -40,6 +46,12 @@ export interface MemberRow {
   paused: 0 | 1;
   background_allowed: 0 | 1;
   joined_at: number;
+  // Phase 5 columns
+  push_token: string | null;
+  push_locale: string;
+  lost_at: number | null;
+  lost_alert_id: string | null;
+  last_find_at: number | null;
 }
 
 export interface MemberWithPositionRow extends MemberRow {
@@ -50,6 +62,15 @@ export interface MemberWithPositionRow extends MemberRow {
   battery_level: number | null;
   fix_time: number | null;
   received_at: number | null;
+}
+
+/** Minimal row used by lost/find helpers that don't need position data. */
+export interface MemberPushRow {
+  id: number;
+  name: string;
+  push_token: string | null;
+  push_locale: string;
+  role: "leader" | "co_leader" | "member";
 }
 
 // ---------------------------------------------------------------------------
@@ -100,6 +121,22 @@ const MIGRATIONS: Migration[] = [
       );
     `);
   },
+
+  // 2 – Phase 5: push tokens, lost-alert state, meeting point
+  (db) => {
+    db.exec(`
+      ALTER TABLE members ADD COLUMN push_token    TEXT;
+      ALTER TABLE members ADD COLUMN push_locale   TEXT NOT NULL DEFAULT 'en';
+      ALTER TABLE members ADD COLUMN lost_at       INTEGER;
+      ALTER TABLE members ADD COLUMN lost_alert_id TEXT;
+      ALTER TABLE members ADD COLUMN last_find_at  INTEGER;
+
+      ALTER TABLE groups ADD COLUMN meeting_lat    REAL;
+      ALTER TABLE groups ADD COLUMN meeting_lng    REAL;
+      ALTER TABLE groups ADD COLUMN meeting_note   TEXT NOT NULL DEFAULT '';
+      ALTER TABLE groups ADD COLUMN meeting_set_at INTEGER;
+    `);
+  },
 ];
 
 // ---------------------------------------------------------------------------
@@ -129,9 +166,19 @@ function runMigrations(db: Db): void {
 // ---------------------------------------------------------------------------
 
 export function buildGroupView(group: GroupRow, requesterRole: Role): GroupView {
-  const isLeader =
-    requesterRole === "leader" || requesterRole === "co_leader";
+  const isLeader = requesterRole === "leader" || requesterRole === "co_leader";
   const showCode = group.type === "family" || isLeader;
+
+  const meeting_point: MeetingPointView | null =
+    group.meeting_lat != null && group.meeting_lng != null && group.meeting_set_at != null
+      ? {
+          lat: group.meeting_lat,
+          lng: group.meeting_lng,
+          note: group.meeting_note ?? "",
+          set_at: group.meeting_set_at,
+        }
+      : null;
+
   return {
     id: group.id,
     name: group.name,
@@ -142,6 +189,7 @@ export function buildGroupView(group: GroupRow, requesterRole: Role): GroupView 
     hotel_name_ar: group.hotel_name_ar,
     hotel_address: group.hotel_address,
     hotel_address_ar: group.hotel_address_ar,
+    meeting_point,
   };
 }
 
@@ -167,5 +215,6 @@ export function buildMemberView(row: MemberWithPositionRow): MemberView {
     paused: Boolean(row.paused),
     background_allowed: Boolean(row.background_allowed),
     position,
+    lost_at: row.lost_at ?? null,
   };
 }

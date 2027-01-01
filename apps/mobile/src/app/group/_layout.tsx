@@ -6,9 +6,9 @@
  *
  * SPEC §7: tab bar black-and-white; the only strong color is status.
  */
-import { Tabs } from 'expo-router';
-import { useTranslation } from 'react-i18next';
-import { GroupProvider } from '../../context/GroupContext';
+import { Tabs } from "expo-router";
+import { useTranslation } from "react-i18next";
+import { GroupProvider } from "../../context/GroupContext";
 
 export default function GroupLayout() {
   const { t } = useTranslation();
@@ -19,25 +19,21 @@ export default function GroupLayout() {
         screenOptions={{
           headerShown: false,
           tabBarStyle: {
-            backgroundColor: '#fff',
-            borderTopColor: '#e0e0e0',
+            backgroundColor: "#fff",
+            borderTopColor: "#e0e0e0",
           },
-          tabBarActiveTintColor: '#000',
-          tabBarInactiveTintColor: '#888',
+          tabBarActiveTintColor: "#000",
+          tabBarInactiveTintColor: "#888",
           tabBarLabelStyle: {
             fontSize: 14,
-            fontWeight: '600',
+            fontWeight: "600",
           },
         }}
       >
-        <Tabs.Screen
-          name="index"
-          options={{ title: t('roster.tab_roster') }}
-        />
-        <Tabs.Screen
-          name="map"
-          options={{ title: t('roster.tab_map') }}
-        />
+        <Tabs.Screen name="index" options={{ title: t("roster.tab_roster") }} />
+        <Tabs.Screen name="map" options={{ title: t("roster.tab_map") }} />
+        <Tabs.Screen name="lost" options={{ href: null, tabBarStyle: { display: "none" } }} />
+        <Tabs.Screen name="meeting" options={{ href: null }} />
       </Tabs>
     </GroupProvider>
   );

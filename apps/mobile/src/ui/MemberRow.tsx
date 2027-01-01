@@ -6,30 +6,44 @@
  *
  * SPEC §7: touch targets ≥ 56 dp, body text ≥ 18 pt.
  */
-import { Linking, StyleSheet, Text, TouchableOpacity, View } from 'react-native';
-import { useTranslation } from 'react-i18next';
-import type { MemberView } from '@ayna/shared';
-import { computeStatus } from '../utils/member';
-import { StatusBadge } from './StatusBadge';
+import { Linking, StyleSheet, Text, TouchableOpacity, View } from "react-native";
+import { useTranslation } from "react-i18next";
+import type { MemberView } from "@ayna/shared";
+import { computeStatus } from "../utils/member";
+import { StatusBadge } from "./StatusBadge";
 
 interface Props {
   member: MemberView;
   serverTime: number;
   /** Highlight this row with a faint background (used for "me"). */
   isSelf?: boolean;
+  onFind?: () => void;
+  onMarkFound?: () => void;
+  finding?: boolean;
 }
 
-function formatAge(fixTime: number, serverTime: number, t: ReturnType<typeof useTranslation>['t']): string {
+function formatAge(
+  fixTime: number,
+  serverTime: number,
+  t: ReturnType<typeof useTranslation>["t"],
+): string {
   const ms = serverTime - fixTime;
   const minutes = Math.max(0, Math.round(ms / 60_000));
-  if (minutes < 1) return t('roster.just_now');
-  return t('roster.minutes_ago', { count: minutes });
+  if (minutes < 1) return t("roster.just_now");
+  return t("roster.minutes_ago", { count: minutes });
 }
 
-export function MemberRow({ member, serverTime, isSelf = false }: Props) {
+export function MemberRow({
+  member,
+  serverTime,
+  isSelf = false,
+  onFind,
+  onMarkFound,
+  finding = false,
+}: Props) {
   const { t } = useTranslation();
   const status = computeStatus(member, serverTime);
-  const selfLabel = isSelf ? ` (${t('roster.me_label')})` : '';
+  const selfLabel = isSelf ? ` (${t("roster.me_label")})` : "";
 
   const handleCall = () => {
     void Linking.openURL(`tel:${member.phone}`);
@@ -37,50 +51,66 @@ export function MemberRow({ member, serverTime, isSelf = false }: Props) {
 
   return (
     <View style={[styles.row, isSelf && styles.selfRow]}>
-      {/* Status + name */}
       <View style={styles.left}>
         <View style={styles.nameRow}>
           <Text style={styles.name} numberOfLines={1}>
             {member.name}
             {selfLabel ? <Text style={styles.selfLabel}>{selfLabel}</Text> : null}
           </Text>
-          {member.role !== 'member' ? (
+          {member.role !== "member" ? (
             <Text style={styles.roleBadge}>{t(`common.role_${member.role}`)}</Text>
           ) : null}
         </View>
 
-        {/* Status badge */}
         <StatusBadge status={status} size="small" />
 
-        {/* Meta: age + accuracy + battery */}
         <Text style={styles.meta}>
-          {member.position
-            ? formatAge(member.position.fix_time, serverTime, t)
-            : t('roster.never')}
-          {member.position?.accuracy != null
-            ? `  ±${Math.round(member.position.accuracy)} m`
-            : ''}
+          {member.position ? formatAge(member.position.fix_time, serverTime, t) : t("roster.never")}
+          {member.position?.accuracy != null ? `  ±${Math.round(member.position.accuracy)} m` : ""}
           {member.position?.battery_level != null
             ? `  🔋 ${Math.round(member.position.battery_level * 100)}%`
-            : ''}
+            : ""}
         </Text>
 
-        {/* Background label */}
         {!member.background_allowed ? (
-          <Text style={styles.foregroundOnly}>{t('group.foregroundOnly')}</Text>
+          <Text style={styles.foregroundOnly}>{t("group.foregroundOnly")}</Text>
+        ) : null}
+
+        {onMarkFound ? (
+          <TouchableOpacity
+            style={styles.actionBtn}
+            onPress={onMarkFound}
+            accessibilityRole="button"
+            accessibilityLabel={`${t("roster.mark_found")} ${member.name}`}
+          >
+            <Text style={styles.actionText}>{t("roster.mark_found")}</Text>
+          </TouchableOpacity>
+        ) : null}
+
+        {onFind ? (
+          <TouchableOpacity
+            style={styles.actionBtn}
+            onPress={onFind}
+            disabled={finding}
+            accessibilityRole="button"
+            accessibilityLabel={`${t("roster.find")} ${member.name}`}
+          >
+            <Text style={styles.actionText}>
+              {finding ? t("common.loading") : t("roster.find")}
+            </Text>
+          </TouchableOpacity>
         ) : null}
       </View>
 
-      {/* Call button – only when we have a phone and it's not ourselves */}
       {!isSelf && member.phone ? (
         <TouchableOpacity
           style={styles.callBtn}
           onPress={handleCall}
           accessibilityRole="button"
-          accessibilityLabel={`${t('roster.call')} ${member.name}`}
+          accessibilityLabel={`${t("roster.call")} ${member.name}`}
           hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
         >
-          <Text style={styles.callBtnText}>{t('roster.call')}</Text>
+          <Text style={styles.callBtnText}>{t("roster.call")}</Text>
         </TouchableOpacity>
       ) : null}
     </View>
@@ -89,69 +119,84 @@ export function MemberRow({ member, serverTime, isSelf = false }: Props) {
 
 const styles = StyleSheet.create({
   row: {
-    flexDirection: 'row',
-    alignItems: 'center',
+    flexDirection: "row",
+    alignItems: "center",
     paddingVertical: 14,
     paddingHorizontal: 16,
     gap: 12,
   },
   selfRow: {
-    backgroundColor: '#f7f7f7',
+    backgroundColor: "#f7f7f7",
   },
   left: {
     flex: 1,
     gap: 4,
   },
   nameRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    flexWrap: 'wrap',
+    flexDirection: "row",
+    alignItems: "center",
+    flexWrap: "wrap",
     gap: 8,
   },
   name: {
     fontSize: 18,
-    fontWeight: '600',
-    color: '#000',
+    fontWeight: "600",
+    color: "#000",
     flexShrink: 1,
   },
   selfLabel: {
-    fontWeight: '400',
-    color: '#555',
+    fontWeight: "400",
+    color: "#555",
     fontSize: 16,
   },
   roleBadge: {
     fontSize: 13,
-    color: '#555',
+    color: "#555",
     paddingHorizontal: 6,
     paddingVertical: 2,
     borderRadius: 4,
     borderWidth: 1,
-    borderColor: '#ccc',
-    overflow: 'hidden',
+    borderColor: "#ccc",
+    overflow: "hidden",
   },
   meta: {
     fontSize: 15,
-    color: '#555',
+    color: "#555",
     marginTop: 2,
   },
   foregroundOnly: {
     fontSize: 13,
-    color: '#888',
-    fontStyle: 'italic',
+    color: "#888",
+    fontStyle: "italic",
+  },
+  actionBtn: {
+    minHeight: 56,
+    justifyContent: "center",
+    alignSelf: "flex-start",
+    paddingHorizontal: 12,
+    borderWidth: 1,
+    borderColor: "#000",
+    borderRadius: 8,
+    marginTop: 6,
+  },
+  actionText: {
+    fontSize: 16,
+    fontWeight: "600",
+    color: "#000",
   },
   callBtn: {
     minWidth: 56,
     minHeight: 56,
-    justifyContent: 'center',
-    alignItems: 'center',
+    justifyContent: "center",
+    alignItems: "center",
     borderWidth: 1,
-    borderColor: '#000',
+    borderColor: "#000",
     borderRadius: 8,
     paddingHorizontal: 12,
   },
   callBtnText: {
     fontSize: 15,
-    fontWeight: '600',
-    color: '#000',
+    fontWeight: "600",
+    color: "#000",
   },
 });

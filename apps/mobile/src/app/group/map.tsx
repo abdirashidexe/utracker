@@ -10,14 +10,15 @@
  *
  * Initial region: fit to all markers, fall back to Masjid al-Haram.
  */
-import { useEffect, useRef } from 'react';
-import { StyleSheet, Text, View } from 'react-native';
-import { SafeAreaView } from 'react-native-safe-area-context';
-import MapView, { Circle, Marker, Callout } from 'react-native-maps';
-import { useTranslation } from 'react-i18next';
-import type { MemberView } from '@ayna/shared';
-import { computeStatus, STATUS_COLORS } from '../../utils/member';
-import { useGroupContext } from '../../context/GroupContext';
+import { useEffect, useRef } from "react";
+import { StyleSheet, Text, View } from "react-native";
+import { SafeAreaView } from "react-native-safe-area-context";
+import MapView, { Circle, Marker, Callout } from "react-native-maps";
+import { useTranslation } from "react-i18next";
+import type { MemberView } from "@ayna/shared";
+import { computeStatus, STATUS_COLORS } from "../../utils/member";
+import { useGroupContext } from "../../context/GroupContext";
+import { LostFooter } from "../../ui/LostFooter";
 
 // Masjid al-Haram fallback centre (SPEC §6 context: GPS in Makkah).
 const HARAM_REGION = {
@@ -27,10 +28,14 @@ const HARAM_REGION = {
   longitudeDelta: 0.02,
 };
 
-function formatAgo(fixTime: number, serverTime: number, t: ReturnType<typeof useTranslation>['t']): string {
+function formatAgo(
+  fixTime: number,
+  serverTime: number,
+  t: ReturnType<typeof useTranslation>["t"],
+): string {
   const minutes = Math.max(0, Math.round((serverTime - fixTime) / 60_000));
-  if (minutes < 1) return t('roster.just_now');
-  return t('roster.minutes_ago', { count: minutes });
+  if (minutes < 1) return t("roster.just_now");
+  return t("roster.minutes_ago", { count: minutes });
 }
 
 export default function MapScreen() {
@@ -65,11 +70,14 @@ export default function MapScreen() {
     return (
       <SafeAreaView style={styles.safe}>
         <View style={styles.center}>
-          <Text style={styles.centerText}>{t('common.loading')}</Text>
+          <Text style={styles.centerText}>{t("common.loading")}</Text>
         </View>
+        <LostFooter />
       </SafeAreaView>
     );
   }
+
+  const meeting = data.group.meeting_point;
 
   return (
     <View style={styles.container}>
@@ -79,6 +87,20 @@ export default function MapScreen() {
         initialRegion={HARAM_REGION}
         showsUserLocation={false}
       >
+        {meeting ? (
+          <Marker
+            coordinate={{ latitude: meeting.lat, longitude: meeting.lng }}
+            anchor={{ x: 0.5, y: 0.5 }}
+          >
+            <View style={styles.meetingDot} />
+            <Callout>
+              <View style={styles.callout}>
+                <Text style={styles.calloutName}>{t("roster.meeting_point_heading")}</Text>
+                {meeting.note ? <Text style={styles.calloutMeta}>{meeting.note}</Text> : null}
+              </View>
+            </Callout>
+          </Marker>
+        ) : null}
         {positioned.map((member) => {
           const pos = member.position!;
           const status = computeStatus(member, serverTime);
@@ -93,21 +115,15 @@ export default function MapScreen() {
                 anchor={{ x: 0.5, y: 0.5 }}
               >
                 {/* Custom colored dot marker */}
-                <View
-                  style={[styles.markerDot, { backgroundColor: color }]}
-                />
+                <View style={[styles.markerDot, { backgroundColor: color }]} />
 
                 {/* Callout */}
                 <Callout tooltip={false}>
                   <View style={styles.callout}>
                     <Text style={styles.calloutName}>{member.name}</Text>
-                    <Text style={styles.calloutMeta}>
-                      {t('map.last_seen', { time: ageText })}
-                    </Text>
+                    <Text style={styles.calloutMeta}>{t("map.last_seen", { time: ageText })}</Text>
                     {pos.accuracy != null ? (
-                      <Text style={styles.calloutMeta}>
-                        ±{Math.round(pos.accuracy)} m
-                      </Text>
+                      <Text style={styles.calloutMeta}>±{Math.round(pos.accuracy)} m</Text>
                     ) : null}
                   </View>
                 </Callout>
@@ -130,33 +146,43 @@ export default function MapScreen() {
       </MapView>
 
       {/* Empty state overlay */}
-      {positioned.length === 0 ? (
+      {positioned.length === 0 && !meeting ? (
         <View style={styles.emptyOverlay} pointerEvents="none">
-          <Text style={styles.emptyText}>{t('map.no_positions')}</Text>
+          <Text style={styles.emptyText}>{t("map.no_positions")}</Text>
         </View>
       ) : null}
+      <LostFooter />
     </View>
   );
 }
 
 const styles = StyleSheet.create({
-  safe: { flex: 1, backgroundColor: '#fff' },
+  safe: { flex: 1, backgroundColor: "#fff" },
   container: { flex: 1 },
   map: { flex: 1 },
   center: {
     flex: 1,
-    justifyContent: 'center',
-    alignItems: 'center',
+    justifyContent: "center",
+    alignItems: "center",
   },
-  centerText: { fontSize: 18, color: '#555' },
+  centerText: { fontSize: 18, color: "#555" },
+
+  meetingDot: {
+    width: 18,
+    height: 18,
+    borderRadius: 2,
+    backgroundColor: "#000",
+    borderWidth: 2,
+    borderColor: "#fff",
+  },
 
   markerDot: {
     width: 16,
     height: 16,
     borderRadius: 8,
     borderWidth: 2,
-    borderColor: '#fff',
-    shadowColor: '#000',
+    borderColor: "#fff",
+    shadowColor: "#000",
     shadowOffset: { width: 0, height: 1 },
     shadowOpacity: 0.3,
     shadowRadius: 2,
@@ -170,25 +196,25 @@ const styles = StyleSheet.create({
   },
   calloutName: {
     fontSize: 15,
-    fontWeight: '700',
-    color: '#000',
+    fontWeight: "700",
+    color: "#000",
     marginBottom: 2,
   },
   calloutMeta: {
     fontSize: 13,
-    color: '#555',
+    color: "#555",
   },
 
   emptyOverlay: {
     ...StyleSheet.absoluteFill,
-    justifyContent: 'flex-end',
-    alignItems: 'center',
+    justifyContent: "flex-end",
+    alignItems: "center",
     paddingBottom: 48,
   },
   emptyText: {
     fontSize: 16,
-    color: '#555',
-    backgroundColor: 'rgba(255,255,255,0.85)',
+    color: "#555",
+    backgroundColor: "rgba(255,255,255,0.85)",
     paddingHorizontal: 16,
     paddingVertical: 8,
     borderRadius: 8,

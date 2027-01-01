@@ -13,14 +13,7 @@
  * Android: foreground permission covers background (foreground service);
  *   no second dialog needed.
  */
-import {
-  Linking,
-  Platform,
-  ScrollView,
-  StyleSheet,
-  Text,
-  View,
-} from "react-native";
+import { Linking, Platform, ScrollView, StyleSheet, Text, View } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 import { useRouter } from "expo-router";
 import { useEffect, useState } from "react";
@@ -29,9 +22,10 @@ import * as Location from "expo-location";
 import type { GroupType } from "@ayna/shared";
 import { loadGroupCache } from "../session/storage";
 import { startSharing, type PermissionResult } from "../location/sharing";
+import { requestNotificationPermission, registerPushToken } from "../alerts/push";
 import { Button } from "../ui/Button";
 
-type Step = "info" | "ios_explain" | "working";
+type Step = "info" | "ios_explain" | "notify" | "working";
 
 export default function DisclosureScreen() {
   const { t } = useTranslation();
@@ -57,7 +51,7 @@ export default function DisclosureScreen() {
         // the "Location is off" state in the group screen.
         await startSharing("denied");
         setLoading(false);
-        router.replace("/group");
+        setStep("notify");
         return;
       }
 
@@ -71,7 +65,7 @@ export default function DisclosureScreen() {
       // Android: foreground service covers background, done.
       await startSharing("granted_background");
       setLoading(false);
-      router.replace("/group");
+      setStep("notify");
       return;
     }
 
@@ -82,6 +76,15 @@ export default function DisclosureScreen() {
         bg.status === "granted" ? "granted_background" : "granted_foreground_only";
       await startSharing(permResult);
       setLoading(false);
+      setStep("notify");
+      return;
+    }
+
+    if (step === "notify") {
+      setLoading(true);
+      const granted = await requestNotificationPermission();
+      if (granted) await registerPushToken();
+      setLoading(false);
       router.replace("/group");
     }
   };
@@ -90,6 +93,10 @@ export default function DisclosureScreen() {
     setLoading(true);
     await startSharing("granted_foreground_only");
     setLoading(false);
+    setStep("notify");
+  };
+
+  const handleSkipNotify = () => {
     router.replace("/group");
   };
 
@@ -97,6 +104,32 @@ export default function DisclosureScreen() {
     if (groupType === "family") return t("disclosure.whoSeesFamily");
     return t("disclosure.whoSeesTourMember");
   };
+
+  if (step === "notify") {
+    return (
+      <SafeAreaView style={styles.safe}>
+        <View style={styles.inner}>
+          <Text style={styles.title}>{t("disclosure.notifyTitle")}</Text>
+          <Text style={styles.body}>{t("disclosure.notifyExplain")}</Text>
+          <View style={styles.actions}>
+            <Button
+              label={t("disclosure.enableNotify")}
+              onPress={() => void handleContinue()}
+              loading={loading}
+              style={styles.btn}
+            />
+            <Button
+              label={t("disclosure.skipNotify")}
+              onPress={handleSkipNotify}
+              variant="secondary"
+              loading={loading}
+              style={styles.btn}
+            />
+          </View>
+        </View>
+      </SafeAreaView>
+    );
+  }
 
   if (step === "ios_explain") {
     return (
@@ -144,10 +177,7 @@ export default function DisclosureScreen() {
 
         <Text style={styles.settingsNote}>
           {t("disclosure.settingsNote")}{" "}
-          <Text
-            style={styles.settingsLink}
-            onPress={() => void Linking.openSettings()}
-          >
+          <Text style={styles.settingsLink} onPress={() => void Linking.openSettings()}>
             {t("disclosure.openSettings")}
           </Text>
           .
@@ -166,13 +196,7 @@ export default function DisclosureScreen() {
   );
 }
 
-function Section({
-  heading,
-  children,
-}: {
-  heading: string;
-  children: React.ReactNode;
-}) {
+function Section({ heading, children }: { heading: string; children: React.ReactNode }) {
   return (
     <View style={sectionStyles.container}>
       <Text style={sectionStyles.heading}>{heading}</Text>

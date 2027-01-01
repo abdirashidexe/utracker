@@ -1,15 +1,44 @@
 /**
  * Self-management routes (all require a valid Bearer token):
- *   PATCH  /me           – update paused / background_allowed
- *   PUT    /me/position  – submit a location fix
- *   DELETE /me           – leave the group
+ *   PATCH  /me              – update paused / background_allowed
+ *   PUT    /me/position     – submit a location fix
+ *   PUT    /me/push-token   – register / update push notification token
+ *   POST   /me/lost         – raise an I'm-lost alert
+ *   DELETE /me/lost         – resolve own I'm-lost alert
+ *   DELETE /me              – leave the group
  */
 import { Router } from "express";
-import { PositionPayloadSchema, UpdateMeSchema } from "@ayna/shared";
+import {
+  LostBodySchema,
+  PositionPayloadSchema,
+  PushTokenBodySchema,
+  UpdateMeSchema,
+} from "@ayna/shared";
 import { requireMember } from "../auth";
-import { buildMemberView, Db, GroupRow, MemberRow, MemberWithPositionRow } from "../db";
+import {
+  buildMemberView,
+  Db,
+  GroupRow,
+  MemberPushRow,
+  MemberRow,
+  MemberWithPositionRow,
+} from "../db";
+import type { PushMessage, PushSender } from "../push";
 
-export function makeMeRouter(db: Db, now: () => number): Router {
+function countLostRecipients(db: Db, groupId: number, memberId: number): number {
+  const group = db.prepare("SELECT type FROM groups WHERE id = ?").get(groupId) as { type: string };
+  const row = db
+    .prepare(
+      group.type === "family"
+        ? `SELECT COUNT(*) AS c FROM members WHERE group_id = ? AND id != ?`
+        : `SELECT COUNT(*) AS c FROM members WHERE group_id = ? AND id != ?
+             AND role IN ('leader','co_leader')`,
+    )
+    .get(groupId, memberId) as { c: number };
+  return row.c;
+}
+
+export function makeMeRouter(db: Db, now: () => number, pushSender: PushSender): Router {
   const router = Router();
   const auth = requireMember(db);
 
@@ -34,16 +63,14 @@ export function makeMeRouter(db: Db, now: () => number): Router {
 
     if (updates.length > 0) {
       params.push(memberId);
-      db.prepare(`UPDATE members SET ${updates.join(", ")} WHERE id = ?`).run(
-        ...params
-      );
+      db.prepare(`UPDATE members SET ${updates.join(", ")} WHERE id = ?`).run(...params);
     }
 
     const memberRow = db
       .prepare(
         `SELECT m.*, p.lat, p.lng, p.accuracy, p.altitude, p.battery_level, p.fix_time, p.received_at
          FROM members m LEFT JOIN positions p ON p.member_id = m.id
-         WHERE m.id = ?`
+         WHERE m.id = ?`,
       )
       .get(memberId) as MemberWithPositionRow;
 
@@ -81,7 +108,7 @@ export function makeMeRouter(db: Db, now: () => number): Router {
            battery_level = excluded.battery_level,
            fix_time     = excluded.fix_time,
            received_at  = excluded.received_at
-         WHERE excluded.fix_time > positions.fix_time`
+         WHERE excluded.fix_time > positions.fix_time`,
       )
       .run(
         memberId,
@@ -91,7 +118,7 @@ export function makeMeRouter(db: Db, now: () => number): Router {
         body.altitude ?? null,
         body.battery_level ?? null,
         fixTime,
-        ts
+        ts,
       );
 
     if (result.changes === 0) {
@@ -104,14 +131,117 @@ export function makeMeRouter(db: Db, now: () => number): Router {
   });
 
   // -------------------------------------------------------------------------
+  // PUT /me/push-token – register / update Expo push token
+  // -------------------------------------------------------------------------
+  router.put("/push-token", auth, (req, res) => {
+    const { memberId } = req.auth!;
+    const body = PushTokenBodySchema.parse(req.body);
+
+    // Clear the same token from any other member row (device reused / reinstall)
+    db.prepare("UPDATE members SET push_token = NULL WHERE push_token = ?").run(body.token);
+
+    db.prepare("UPDATE members SET push_token = ?, push_locale = ? WHERE id = ?").run(
+      body.token,
+      body.locale,
+      memberId,
+    );
+
+    res.json({ ok: true });
+  });
+
+  // -------------------------------------------------------------------------
+  // POST /me/lost – raise I'm-lost alert
+  // -------------------------------------------------------------------------
+  router.post("/lost", auth, (req, res) => {
+    const { memberId, groupId, tripEndsAt } = req.auth!;
+    const ts = now();
+
+    if (tripEndsAt < ts) {
+      res.status(410).json({ error: "Trip has ended" });
+      return;
+    }
+
+    const body = LostBodySchema.parse(req.body);
+
+    // Idempotency: same alert_id already processed → return current state
+    const me = db
+      .prepare("SELECT lost_alert_id, lost_at FROM members WHERE id = ?")
+      .get(memberId) as { lost_alert_id: string | null; lost_at: number | null };
+
+    // Idempotent retry: same alert_id, even after resolve, changes nothing.
+    if (me.lost_alert_id === body.alert_id) {
+      const recipients = countLostRecipients(db, groupId, memberId);
+      res.json({ lost_at: me.lost_at, recipients });
+      return;
+    }
+
+    // Clock rule (same as position fix_time)
+    const transit = Math.max(0, body.sent_at - body.recorded_at);
+    const lostAt = Math.min(ts, ts - transit);
+
+    db.prepare("UPDATE members SET lost_at = ?, lost_alert_id = ? WHERE id = ?").run(
+      lostAt,
+      body.alert_id,
+      memberId,
+    );
+
+    const group = db.prepare("SELECT type FROM groups WHERE id = ?").get(groupId) as {
+      type: string;
+    };
+
+    const intended = db
+      .prepare(
+        group.type === "family"
+          ? `SELECT id, name, push_token, push_locale, role
+             FROM members WHERE group_id = ? AND id != ?`
+          : `SELECT id, name, push_token, push_locale, role
+             FROM members WHERE group_id = ? AND id != ?
+               AND role IN ('leader','co_leader')`,
+      )
+      .all(groupId, memberId) as MemberPushRow[];
+
+    const meName = (
+      db.prepare("SELECT name FROM members WHERE id = ?").get(memberId) as {
+        name: string;
+      }
+    ).name;
+
+    const pushTargets = intended.filter((t) => t.push_token);
+    if (pushTargets.length > 0) {
+      const messages: PushMessage[] = pushTargets.map((t) => ({
+        to: t.push_token!,
+        title: t.push_locale === "ar" ? "تنبيه: فقد أحد الأعضاء" : "Alert: Member lost",
+        body: t.push_locale === "ar" ? `${meName} ضائع` : `${meName} is lost`,
+        data: { type: "lost", memberId },
+        channelId: "alerts",
+        priority: "high" as const,
+        sound: "default",
+        ttl: 3600,
+        _memberId: t.id,
+      }));
+      void pushSender.send(messages, { retries: 3 }).catch(console.error);
+    }
+
+    res.json({ lost_at: lostAt, recipients: intended.length });
+  });
+
+  // -------------------------------------------------------------------------
+  // DELETE /me/lost – resolve own I'm-lost alert
+  // -------------------------------------------------------------------------
+  router.delete("/lost", auth, (req, res) => {
+    const { memberId } = req.auth!;
+    db.prepare("UPDATE members SET lost_at = NULL WHERE id = ?").run(memberId);
+    res.status(204).end();
+  });
+
+  // -------------------------------------------------------------------------
   // DELETE /me – leave the group
   // -------------------------------------------------------------------------
   router.delete("/", auth, (req, res) => {
     const { memberId, groupId } = req.auth!;
 
-    const me = db
-      .prepare("SELECT role FROM members WHERE id = ?")
-      .get(memberId) as Pick<MemberRow, "role"> | undefined;
+    const me = db.prepare("SELECT role FROM members WHERE id = ?").get(memberId) as
+      Pick<MemberRow, "role"> | undefined;
     if (!me) {
       res.status(404).json({ error: "Member not found" });
       return;
@@ -123,20 +253,16 @@ export function makeMeRouter(db: Db, now: () => number): Router {
         .prepare(
           `SELECT id FROM members
            WHERE group_id = ? AND id != ? AND role = 'co_leader'
-           ORDER BY joined_at ASC LIMIT 1`
+           ORDER BY joined_at ASC LIMIT 1`,
         )
         .get(groupId, memberId) as { id: number } | undefined;
 
       if (nextLeader) {
-        db.prepare("UPDATE members SET role = 'leader' WHERE id = ?").run(
-          nextLeader.id
-        );
+        db.prepare("UPDATE members SET role = 'leader' WHERE id = ?").run(nextLeader.id);
       } else {
         const otherCount = (
           db
-            .prepare(
-              "SELECT COUNT(*) AS c FROM members WHERE group_id = ? AND id != ?"
-            )
+            .prepare("SELECT COUNT(*) AS c FROM members WHERE group_id = ? AND id != ?")
             .get(groupId, memberId) as { c: number }
         ).c;
 
@@ -147,14 +273,11 @@ export function makeMeRouter(db: Db, now: () => number): Router {
           return;
         }
 
-        const group = db
-          .prepare("SELECT type FROM groups WHERE id = ?")
-          .get(groupId) as GroupRow;
+        const group = db.prepare("SELECT type FROM groups WHERE id = ?").get(groupId) as GroupRow;
 
         if (group.type === "tour") {
           res.status(409).json({
-            error:
-              "Cannot leave: no co-leader to take over. Promote a co-leader first.",
+            error: "Cannot leave: no co-leader to take over. Promote a co-leader first.",
           });
           return;
         }
@@ -164,12 +287,10 @@ export function makeMeRouter(db: Db, now: () => number): Router {
           .prepare(
             `SELECT id FROM members
              WHERE group_id = ? AND id != ?
-             ORDER BY joined_at ASC LIMIT 1`
+             ORDER BY joined_at ASC LIMIT 1`,
           )
           .get(groupId, memberId) as { id: number };
-        db.prepare("UPDATE members SET role = 'leader' WHERE id = ?").run(
-          oldest.id
-        );
+        db.prepare("UPDATE members SET role = 'leader' WHERE id = ?").run(oldest.id);
       }
     }
 

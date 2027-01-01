@@ -4,13 +4,13 @@
  * Keep all tunable numbers here so they can be changed in one place.
  * SPEC §6: start with Balanced accuracy, 25 m distance filter.
  */
-import type { LocationAccuracy } from 'expo-location';
+import type { LocationAccuracy } from "expo-location";
 
 /** Base URL of the Ayna API server.  Set via EXPO_PUBLIC_API_URL in .env. */
-export const API_URL = process.env.EXPO_PUBLIC_API_URL ?? 'http://localhost:3000';
+export const API_URL = process.env.EXPO_PUBLIC_API_URL ?? "http://localhost:3000";
 
 /** expo-task-manager name for the background location task. */
-export const LOCATION_TASK = 'ayna-location';
+export const LOCATION_TASK = "ayna-location";
 
 /**
  * expo-location LocationAccuracy.Balanced = 3.
@@ -18,6 +18,21 @@ export const LOCATION_TASK = 'ayna-location';
  * which matters for the headless JS background task context.
  */
 export const LOCATION_ACCURACY: LocationAccuracy = 3 as LocationAccuracy;
+
+/**
+ * High accuracy for I'm lost and Find only (SPEC §6).
+ * expo-location LocationAccuracy.High = 4.
+ */
+export const HIGH_ACCURACY: LocationAccuracy = 4 as LocationAccuracy;
+
+/** Give up on a high-accuracy fix after this many milliseconds. */
+export const FRESH_FIX_TIMEOUT_MS = 20_000;
+
+/** How long the I'm-lost button must be held. */
+export const LOST_HOLD_MS = 1_500;
+
+/** Android notification channel used for lost and Find alerts. */
+export const ALERTS_CHANNEL_ID = "alerts";
 
 /**
  * JavaScript-level distance filter (metres).

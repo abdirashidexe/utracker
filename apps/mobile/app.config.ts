@@ -25,8 +25,7 @@ export default ({ config }: ConfigContext): ExpoConfig => ({
         "Ayna shares your location in the background so your group can find you even when the app is closed.",
       NSLocationAlwaysUsageDescription:
         "Ayna shares your location in the background so your group can find you even when the app is closed.",
-      NSCameraUsageDescription:
-        "Ayna uses your camera to scan the QR code to join a group.",
+      NSCameraUsageDescription: "Ayna uses your camera to scan the QR code to join a group.",
     },
   },
   android: {
@@ -73,8 +72,7 @@ export default ({ config }: ConfigContext): ExpoConfig => ({
     [
       "expo-notifications",
       {
-        // No custom notification icon for now; defaults to the app icon.
-        // Phase 5 will add a proper monochrome notification icon.
+        icon: "./assets/images/android-icon-monochrome.png",
         color: "#000000",
       },
     ],

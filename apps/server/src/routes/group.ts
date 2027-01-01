@@ -1,19 +1,15 @@
 /**
  * Authenticated group-state routes (all require a valid Bearer token):
- *   GET  /group        – polling endpoint; returns full group state
- *   PATCH /group       – update hotel fields or extend trip
- *   POST  /group/code  – rotate the join code
+ *   GET    /group                – polling endpoint; returns full group state
+ *   PATCH  /group                – update hotel fields or extend trip
+ *   POST   /group/code           – rotate the join code
+ *   PUT    /group/meeting-point  – set or update the meeting point (leaders only)
+ *   DELETE /group/meeting-point  – clear the meeting point (leaders only)
  */
 import { Router } from "express";
-import { UpdateGroupSchema } from "@ayna/shared";
+import { MeetingPointBodySchema, UpdateGroupSchema } from "@ayna/shared";
 import { requireMember } from "../auth";
-import {
-  buildGroupView,
-  buildMemberView,
-  Db,
-  GroupRow,
-  MemberWithPositionRow,
-} from "../db";
+import { buildGroupView, buildMemberView, Db, GroupRow, MemberWithPositionRow } from "../db";
 import { generateJoinCode } from "../joinCode";
 
 const MAX_TRIP_DAYS = 90;
@@ -29,26 +25,19 @@ export function makeGroupRouter(db: Db, now: () => number): Router {
     const { memberId, groupId, role } = req.auth!;
     const ts = now();
 
-    const group = db
-      .prepare("SELECT * FROM groups WHERE id = ?")
-      .get(groupId) as GroupRow;
+    const group = db.prepare("SELECT * FROM groups WHERE id = ?").get(groupId) as GroupRow;
 
-    const seeAll =
-      group.type === "family" ||
-      role === "leader" ||
-      role === "co_leader"
-        ? 1
-        : 0;
+    const seeAll = group.type === "family" || role === "leader" || role === "co_leader" ? 1 : 0;
 
     const rows = db
       .prepare(
         `SELECT m.id, m.name, m.phone, m.role, m.paused, m.background_allowed, m.joined_at,
-                m.group_id, m.token_hash,
+                m.group_id, m.token_hash, m.lost_at,
                 p.lat, p.lng, p.accuracy, p.altitude, p.battery_level, p.fix_time, p.received_at
          FROM members m
          LEFT JOIN positions p ON p.member_id = m.id
          WHERE m.group_id = ? AND (? = 1 OR m.role IN ('leader','co_leader') OR m.id = ?)
-         ORDER BY m.joined_at`
+         ORDER BY m.joined_at`,
       )
       .all(groupId, seeAll, memberId) as MemberWithPositionRow[];
 
@@ -77,15 +66,11 @@ export function makeGroupRouter(db: Db, now: () => number): Router {
     const body = UpdateGroupSchema.parse(req.body);
     const ts = now();
 
-    const group = db
-      .prepare("SELECT * FROM groups WHERE id = ?")
-      .get(groupId) as GroupRow;
+    const group = db.prepare("SELECT * FROM groups WHERE id = ?").get(groupId) as GroupRow;
 
     if (body.trip_ends_at !== undefined) {
       if (body.trip_ends_at <= group.trip_ends_at) {
-        res
-          .status(400)
-          .json({ error: "trip_ends_at can only be extended, not shortened" });
+        res.status(400).json({ error: "trip_ends_at can only be extended, not shortened" });
         return;
       }
       if (body.trip_ends_at > ts + MAX_TRIP_DAYS * 24 * 60 * 60 * 1000) {
@@ -122,14 +107,10 @@ export function makeGroupRouter(db: Db, now: () => number): Router {
 
     if (updates.length > 0) {
       params.push(groupId);
-      db.prepare(`UPDATE groups SET ${updates.join(", ")} WHERE id = ?`).run(
-        ...params
-      );
+      db.prepare(`UPDATE groups SET ${updates.join(", ")} WHERE id = ?`).run(...params);
     }
 
-    const updated = db
-      .prepare("SELECT * FROM groups WHERE id = ?")
-      .get(groupId) as GroupRow;
+    const updated = db.prepare("SELECT * FROM groups WHERE id = ?").get(groupId) as GroupRow;
     res.json({ group: buildGroupView(updated, role) });
   });
 
@@ -145,12 +126,54 @@ export function makeGroupRouter(db: Db, now: () => number): Router {
     }
 
     const newCode = generateJoinCode(db);
-    db.prepare("UPDATE groups SET join_code = ? WHERE id = ?").run(
-      newCode,
-      groupId
-    );
+    db.prepare("UPDATE groups SET join_code = ? WHERE id = ?").run(newCode, groupId);
 
     res.json({ join_code: newCode });
+  });
+
+  // -------------------------------------------------------------------------
+  // PUT /group/meeting-point – set or update the meeting point
+  // -------------------------------------------------------------------------
+  router.put("/meeting-point", auth, (req, res) => {
+    const { groupId, role } = req.auth!;
+    const ts = now();
+
+    if (role !== "leader" && role !== "co_leader") {
+      res.status(403).json({ error: "Only leaders can set the meeting point" });
+      return;
+    }
+
+    const body = MeetingPointBodySchema.parse(req.body);
+
+    db.prepare(
+      `UPDATE groups
+         SET meeting_lat = ?, meeting_lng = ?, meeting_note = ?, meeting_set_at = ?
+       WHERE id = ?`,
+    ).run(body.lat, body.lng, body.note, ts, groupId);
+
+    const updated = db.prepare("SELECT * FROM groups WHERE id = ?").get(groupId) as GroupRow;
+
+    res.json({ group: buildGroupView(updated, role) });
+  });
+
+  // -------------------------------------------------------------------------
+  // DELETE /group/meeting-point – clear the meeting point
+  // -------------------------------------------------------------------------
+  router.delete("/meeting-point", auth, (req, res) => {
+    const { groupId, role } = req.auth!;
+
+    if (role !== "leader" && role !== "co_leader") {
+      res.status(403).json({ error: "Only leaders can clear the meeting point" });
+      return;
+    }
+
+    db.prepare(
+      `UPDATE groups
+         SET meeting_lat = NULL, meeting_lng = NULL, meeting_note = '', meeting_set_at = NULL
+       WHERE id = ?`,
+    ).run(groupId);
+
+    res.status(204).end();
   });
 
   return router;

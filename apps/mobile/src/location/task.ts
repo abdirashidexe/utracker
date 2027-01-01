@@ -16,18 +16,19 @@
  * iOS:     OS delivers fixes when the user moves distanceInterval metres.
  *          shouldSend almost always returns true in that case.
  */
-import * as Location from 'expo-location';
-import * as TaskManager from 'expo-task-manager';
-import { LOCATION_TASK } from '../config';
-import { savePending, flush, loadLastSent } from './queue';
-import { shouldSend } from './filter';
-import { loadTripEndsAt } from '../session/storage';
+import * as Location from "expo-location";
+import * as TaskManager from "expo-task-manager";
+import { LOCATION_TASK } from "../config";
+import { savePending, flush, loadLastSent } from "./queue";
+import { shouldSend } from "./filter";
+import { loadTripEndsAt } from "../session/storage";
+import { syncLost } from "../alerts/lost";
 
 TaskManager.defineTask<{ locations: Location.LocationObject[] }>(
   LOCATION_TASK,
   async ({ data, error }) => {
     if (error) {
-      console.warn('[LocationTask] error:', error.message);
+      console.warn("[LocationTask] error:", error.message);
       return;
     }
     if (!data?.locations?.length) return;
@@ -54,12 +55,13 @@ TaskManager.defineTask<{ locations: Location.LocationObject[] }>(
       timestamp: latest.timestamp,
     };
 
-    if (!shouldSend(fix, lastSent)) return;
-
-    await savePending(latest);
-    await flush().catch(() => {
-      // ApiError 401/410: clearSession() already called inside flush().
-      // Network errors: fix stays in queue; next OS wake will retry.
-    });
+    if (shouldSend(fix, lastSent)) {
+      await savePending(latest);
+      await flush().catch(() => {
+        // ApiError 401/410: clearSession() already called inside flush().
+        // Network errors: fix stays in queue; next OS wake will retry.
+      });
+    }
+    await syncLost().catch(() => {});
   },
 );

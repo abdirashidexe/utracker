@@ -102,22 +102,58 @@ interface FakeMember {
   lng: number;
   paused?: boolean;
   walker?: boolean;
+  lost?: boolean;
 }
 
 const FAKES: FakeMember[] = [
-  { name: "Khalid Rahman",    phone: "+966500000010", ageMs: 30_000,          lat: 21.4221, lng: 39.8258 },
-  { name: "Fatima Al-Zahra", phone: "+966500000011", ageMs: 2 * 60_000,      lat: 21.4232, lng: 39.8275 },
-  { name: "Yusuf Karimi",    phone: "+966500000012", ageMs: 4 * 60_000,      lat: 21.4218, lng: 39.8248 },
-  { name: "Amira Hassan",    phone: "+966500000013", ageMs: 8 * 60_000,      lat: 21.4240, lng: 39.8265 },
-  { name: "Omar Shaheen",    phone: "+966500000014", ageMs: 12 * 60_000,     lat: 21.4210, lng: 39.8285 },
-  { name: "Zainab Qasim",    phone: "+966500000015", ageMs: 20 * 60_000,     lat: 21.4195, lng: 39.8252 },
-  { name: "Ibrahim Nouri",   phone: "+966500000016", ageMs: 35 * 60_000,     lat: 21.4250, lng: 39.8295 },
-  { name: "Mariam Idris",    phone: "+966500000017", ageMs: 55 * 60_000,     lat: 21.4205, lng: 39.8260 },
-  { name: "Hassan Paused",   phone: "+966500000018", ageMs: null, lat: 0,   lng: 0, paused: true },
-  { name: "Layla No-Phone",  phone: "+966500000019", ageMs: null, lat: 0,   lng: 0 },
-  { name: "Walker Bilal",    phone: "+966500000020", ageMs: 10_000,          lat: 21.4215, lng: 39.8255, walker: true },
-  { name: "Walker Sara",     phone: "+966500000021", ageMs: 10_000,          lat: 21.4228, lng: 39.8270, walker: true },
-  { name: "Walker Daud",     phone: "+966500000022", ageMs: 10_000,          lat: 21.4235, lng: 39.8260, walker: true },
+  { name: "Khalid Rahman", phone: "+966500000010", ageMs: 30_000, lat: 21.4221, lng: 39.8258 },
+  {
+    name: "Fatima Al-Zahra",
+    phone: "+966500000011",
+    ageMs: 2 * 60_000,
+    lat: 21.4232,
+    lng: 39.8275,
+  },
+  { name: "Yusuf Karimi", phone: "+966500000012", ageMs: 4 * 60_000, lat: 21.4218, lng: 39.8248 },
+  { name: "Amira Hassan", phone: "+966500000013", ageMs: 8 * 60_000, lat: 21.424, lng: 39.8265 },
+  { name: "Omar Shaheen", phone: "+966500000014", ageMs: 12 * 60_000, lat: 21.421, lng: 39.8285 },
+  { name: "Zainab Qasim", phone: "+966500000015", ageMs: 20 * 60_000, lat: 21.4195, lng: 39.8252 },
+  { name: "Ibrahim Nouri", phone: "+966500000016", ageMs: 35 * 60_000, lat: 21.425, lng: 39.8295 },
+  { name: "Mariam Idris", phone: "+966500000017", ageMs: 55 * 60_000, lat: 21.4205, lng: 39.826 },
+  { name: "Hassan Paused", phone: "+966500000018", ageMs: null, lat: 0, lng: 0, paused: true },
+  { name: "Layla No-Phone", phone: "+966500000019", ageMs: null, lat: 0, lng: 0 },
+  {
+    name: "Nour Lost",
+    phone: "+966500000023",
+    ageMs: 3 * 60_000,
+    lat: 21.42,
+    lng: 39.827,
+    lost: true,
+  },
+  {
+    name: "Walker Bilal",
+    phone: "+966500000020",
+    ageMs: 10_000,
+    lat: 21.4215,
+    lng: 39.8255,
+    walker: true,
+  },
+  {
+    name: "Walker Sara",
+    phone: "+966500000021",
+    ageMs: 10_000,
+    lat: 21.4228,
+    lng: 39.827,
+    walker: true,
+  },
+  {
+    name: "Walker Daud",
+    phone: "+966500000022",
+    ageMs: 10_000,
+    lat: 21.4235,
+    lng: 39.826,
+    walker: true,
+  },
 ];
 
 // ---------------------------------------------------------------------------
@@ -127,6 +163,8 @@ const FAKES: FakeMember[] = [
 (async () => {
   const { code: rawCode, family, url } = parseArgs();
   let joinCode: string;
+
+  let leaderToken: string | undefined;
 
   if (rawCode) {
     joinCode = rawCode;
@@ -140,8 +178,13 @@ const FAKES: FakeMember[] = [
       trip_ends_at: Date.now() + 7 * 24 * 60 * 60 * 1000,
       creator_name: "Seed Leader",
       creator_phone: "+966500000001",
+      hotel_name: "Hilton Makkah Convention",
+      hotel_name_ar: "هيلتون مكة المكرمة",
+      hotel_address: "Ibrahim Al Khalil Rd, Makkah",
+      hotel_address_ar: "طريق إبراهيم الخليل، مكة المكرمة",
     });
     joinCode = data.group.join_code;
+    leaderToken = data.token;
     console.log(`\n  Join code : ${joinCode}`);
     console.log(`  Leader token: ${data.token}`);
     console.log(`\n  Share the code with your phone to join as a member.\n`);
@@ -177,28 +220,72 @@ const FAKES: FakeMember[] = [
       continue;
     }
 
-    const now = Date.now();
-    await put(url, "/me/position", {
-      lat: fake.lat,
-      lng: fake.lng,
-      accuracy: 10 + Math.round(Math.random() * 30),
-      battery_level: 0.3 + Math.round(Math.random() * 70) / 100,
-      recorded_at: now - fake.ageMs,
-      sent_at: now,
-    }, token);
+    const nowMs = Date.now();
+    await put(
+      url,
+      "/me/position",
+      {
+        lat: fake.lat,
+        lng: fake.lng,
+        accuracy: 10 + Math.round(Math.random() * 30),
+        battery_level: 0.3 + Math.round(Math.random() * 70) / 100,
+        recorded_at: nowMs - fake.ageMs,
+        sent_at: nowMs,
+      },
+      token,
+    );
+
+    if (fake.lost) {
+      // POST /me/lost using a dummy alert_id
+      const alertId = crypto.randomUUID();
+      await post(
+        url,
+        "/me/lost",
+        {
+          alert_id: alertId,
+          recorded_at: nowMs - fake.ageMs,
+          sent_at: nowMs,
+        },
+        token,
+      ).catch((e: unknown) => console.warn("  ⚠ lost:", e));
+    }
 
     const ageMin = Math.round(fake.ageMs / 60_000);
     const ageLabel =
-      ageMin === 0 ? "fresh"
-      : ageMin < 5 ? `${ageMin}m (fresh)`
-      : ageMin < 15 ? `${ageMin}m (aging)`
-      : `${ageMin}m (stale)`;
+      ageMin === 0
+        ? "fresh"
+        : ageMin < 5
+          ? `${ageMin}m (fresh)`
+          : ageMin < 15
+            ? `${ageMin}m (aging)`
+            : `${ageMin}m (stale)`;
 
     if (fake.walker) {
       walkers.push({ token, lat: fake.lat, lng: fake.lng, bearing: Math.random() * 360 });
       console.log(`  ✓ ${fake.name} (walker – ${ageLabel})`);
+    } else if (fake.lost) {
+      console.log(`  ✓ ${fake.name} (LOST – ${ageLabel})`);
     } else {
       console.log(`  ✓ ${fake.name} (${ageLabel})`);
+    }
+  }
+
+  // Set a meeting point if we created the group (have the leader token)
+  if (leaderToken) {
+    try {
+      await put(
+        url,
+        "/group/meeting-point",
+        {
+          lat: 21.4229,
+          lng: 39.826,
+          note: "First floor, near Gate 79",
+        },
+        leaderToken,
+      );
+      console.log("  ✓ Meeting point set (Gate 79, first floor)");
+    } catch (e: unknown) {
+      console.warn("  ⚠ Could not set meeting point:", e);
     }
   }
 
@@ -208,7 +295,7 @@ const FAKES: FakeMember[] = [
   }
 
   console.log(
-    `\nSeed data ready. ${walkers.length} walker(s) moving every 10 s. Press Ctrl+C to stop.\n`
+    `\nSeed data ready. ${walkers.length} walker(s) moving every 10 s. Press Ctrl+C to stop.\n`,
   );
 
   const interval = setInterval(async () => {
@@ -220,14 +307,19 @@ const FAKES: FakeMember[] = [
       walker.bearing += (Math.random() - 0.5) * 20;
 
       const now = Date.now();
-      await put(url, "/me/position", {
-        lat: walker.lat,
-        lng: walker.lng,
-        accuracy: 10 + Math.round(Math.random() * 15),
-        battery_level: 0.3 + Math.round(Math.random() * 70) / 100,
-        recorded_at: now - 1000,
-        sent_at: now,
-      }, walker.token).catch((err: unknown) => {
+      await put(
+        url,
+        "/me/position",
+        {
+          lat: walker.lat,
+          lng: walker.lng,
+          accuracy: 10 + Math.round(Math.random() * 15),
+          battery_level: 0.3 + Math.round(Math.random() * 70) / 100,
+          recorded_at: now - 1000,
+          sent_at: now,
+        },
+        walker.token,
+      ).catch((err: unknown) => {
         console.warn("Walker update failed:", err);
       });
     }
