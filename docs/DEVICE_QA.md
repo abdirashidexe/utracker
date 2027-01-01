@@ -124,6 +124,31 @@ working until they pass on a physical phone.
 
 ---
 
+## Phase 6 – Headcount and no-phone members
+
+Redeploy the Phase 6 server before these checks.
+
+- [ ] **Start headcount and I'm here**
+      Phone A (leader) starts a headcount. Phone B (member) sees **I'm here**
+      within one poll. Tapping it marks Phone B present. Phone A sees the live
+      count increase.
+
+- [ ] **Leader marks a missing member**
+      During a headcount, Phone A taps **Mark here** on a member who has not
+      checked in. That row changes to Here. **Not here** undoes a mis-tap.
+
+- [ ] **Tour member still cannot see other members**
+      On a tour, Phone B (member) starts a headcount from Phone A. Phone B
+      still sees only leaders, plus **I'm here**. Other members' names do not
+      appear.
+
+- [ ] **No-phone member on roster and headcount**
+      Phone A adds a person by name only. They appear on the roster as
+      **No phone**, with no Call button. During a headcount Phone A can mark
+      them here. A tour member's phone does not show that person.
+
+---
+
 ## Phase 7 – Device QA scripts
 
 _(Full scripts added during phase 7.)_

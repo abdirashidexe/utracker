@@ -121,7 +121,6 @@ const FAKES: FakeMember[] = [
   { name: "Ibrahim Nouri", phone: "+966500000016", ageMs: 35 * 60_000, lat: 21.425, lng: 39.8295 },
   { name: "Mariam Idris", phone: "+966500000017", ageMs: 55 * 60_000, lat: 21.4205, lng: 39.826 },
   { name: "Hassan Paused", phone: "+966500000018", ageMs: null, lat: 0, lng: 0, paused: true },
-  { name: "Layla No-Phone", phone: "+966500000019", ageMs: null, lat: 0, lng: 0 },
   {
     name: "Nour Lost",
     phone: "+966500000023",
@@ -270,7 +269,7 @@ const FAKES: FakeMember[] = [
     }
   }
 
-  // Set a meeting point if we created the group (have the leader token)
+  // Set a meeting point and a no-phone member if we created the group
   if (leaderToken) {
     try {
       await put(
@@ -286,6 +285,13 @@ const FAKES: FakeMember[] = [
       console.log("  ✓ Meeting point set (Gate 79, first floor)");
     } catch (e: unknown) {
       console.warn("  ⚠ Could not set meeting point:", e);
+    }
+
+    try {
+      await post(url, "/members", { name: "Layla No-Phone" }, leaderToken);
+      console.log("  ✓ Layla No-Phone (no smartphone)");
+    } catch (e: unknown) {
+      console.warn("  ⚠ Could not add no-phone member:", e);
     }
   }
 

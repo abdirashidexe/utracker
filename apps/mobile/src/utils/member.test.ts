@@ -4,7 +4,15 @@
  */
 import type { MemberView } from "@ayna/shared";
 import { STALE_THRESHOLD_MS, AGING_THRESHOLD_MS } from "@ayna/shared";
-import { computeStatus, sortMembers, rosterSummary, STATUS_COLORS, STATUS_ICONS } from "./member";
+import {
+  computeStatus,
+  sortMembers,
+  sortHeadcountMembers,
+  rosterSummary,
+  headcountSummary,
+  STATUS_COLORS,
+  STATUS_ICONS,
+} from "./member";
 
 // ---------------------------------------------------------------------------
 // Test helpers
@@ -22,6 +30,8 @@ function makeMember(overrides: Partial<MemberView> & { id: number }): MemberView
     background_allowed: overrides.background_allowed ?? true,
     position: overrides.position !== undefined ? overrides.position : null,
     lost_at: overrides.lost_at !== undefined ? overrides.lost_at : null,
+    has_phone: overrides.has_phone !== undefined ? overrides.has_phone : true,
+    checked_in: overrides.checked_in !== undefined ? overrides.checked_in : false,
   };
 }
 
@@ -93,6 +103,16 @@ describe("computeStatus", () => {
     const none = makeMember({ id: 10, lost_at: NOW - 1000, position: null });
     expect(computeStatus(none, NOW)).toBe("lost");
   });
+
+  it("returns no_phone when the member has no smartphone", () => {
+    const m = makeMember({ id: 11, has_phone: false, phone: "", position: null });
+    expect(computeStatus(m, NOW)).toBe("no_phone");
+  });
+
+  it("returns lost for a no-phone member if lost_at is set", () => {
+    const m = makeMember({ id: 12, has_phone: false, phone: "", lost_at: NOW - 1000 });
+    expect(computeStatus(m, NOW)).toBe("lost");
+  });
 });
 
 // ---------------------------------------------------------------------------
@@ -101,7 +121,7 @@ describe("computeStatus", () => {
 
 describe("STATUS_COLORS", () => {
   it("has a color for every StatusKey", () => {
-    const keys: string[] = ["lost", "fresh", "aging", "stale", "paused", "no_location"];
+    const keys: string[] = ["lost", "fresh", "aging", "stale", "paused", "no_location", "no_phone"];
     for (const key of keys) {
       expect(STATUS_COLORS[key as keyof typeof STATUS_COLORS]).toBeDefined();
     }
@@ -110,7 +130,7 @@ describe("STATUS_COLORS", () => {
 
 describe("STATUS_ICONS", () => {
   it("has an icon for every StatusKey", () => {
-    const keys: string[] = ["lost", "fresh", "aging", "stale", "paused", "no_location"];
+    const keys: string[] = ["lost", "fresh", "aging", "stale", "paused", "no_location", "no_phone"];
     for (const key of keys) {
       expect(STATUS_ICONS[key as keyof typeof STATUS_ICONS]).toBeDefined();
     }
@@ -202,5 +222,30 @@ describe("rosterSummary", () => {
     const { seen, total } = rosterSummary(members, NOW);
     expect(seen).toBe(3);
     expect(total).toBe(3);
+  });
+
+  it("counts no-phone members in the total but never as seen", () => {
+    const fresh = makeMember({ id: 1, position: withPosition(30_000) });
+    const noPhone = makeMember({ id: 2, has_phone: false, phone: "", position: null });
+    const { seen, total } = rosterSummary([fresh, noPhone], NOW);
+    expect(seen).toBe(1);
+    expect(total).toBe(2);
+  });
+});
+
+describe("sortHeadcountMembers", () => {
+  it("puts missing people first", () => {
+    const present = makeMember({ id: 1, name: "A", checked_in: true });
+    const missing = makeMember({ id: 2, name: "B", checked_in: false });
+    const sorted = sortHeadcountMembers([present, missing]);
+    expect(sorted.map((m) => m.id)).toEqual([2, 1]);
+  });
+});
+
+describe("headcountSummary", () => {
+  it("counts checked-in members", () => {
+    const a = makeMember({ id: 1, checked_in: true });
+    const b = makeMember({ id: 2, checked_in: false });
+    expect(headcountSummary([a, b])).toEqual({ present: 1, total: 2 });
   });
 });

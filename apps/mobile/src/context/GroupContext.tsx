@@ -64,6 +64,8 @@ export interface GroupContextValue {
   startLost: () => Promise<void>;
   resolveLost: () => Promise<void>;
   refreshLost: () => Promise<void>;
+  /** Fetch GET /group immediately instead of waiting for the next poll. */
+  refresh: () => Promise<void>;
 }
 
 const GroupContext = createContext<GroupContextValue | null>(null);
@@ -269,6 +271,30 @@ export function GroupProvider({ children }: { children: React.ReactNode }) {
     setLostAlert(next);
   }, []);
 
+  const refresh = useCallback(async () => {
+    const pollStartedAt = Date.now();
+    try {
+      const result = await api.getGroup();
+      setData(result);
+      setIsOffline(false);
+      await saveGroupCache(result);
+      setCacheAge(Date.now());
+      const alert = await applyLostPoll(result.me.lost_at, pollStartedAt);
+      setLostAlert(alert);
+    } catch (err) {
+      if (err instanceof ApiError && (err.status === 401 || err.status === 410)) {
+        if (!leavingRef.current) {
+          leavingRef.current = true;
+          await stopSharing();
+          await clearSession();
+          router.replace("/welcome");
+        }
+        return;
+      }
+      setIsOffline(true);
+    }
+  }, [router]);
+
   // -------------------------------------------------------------------------
   // Render
   // -------------------------------------------------------------------------
@@ -287,6 +313,7 @@ export function GroupProvider({ children }: { children: React.ReactNode }) {
         startLost,
         resolveLost,
         refreshLost,
+        refresh,
       }}
     >
       {children}

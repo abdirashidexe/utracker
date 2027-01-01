@@ -12,6 +12,7 @@ import {
   UpdateGroupSchema,
   UpdateMeSchema,
   UpdateMemberSchema,
+  AddNoPhoneSchema,
 } from "./index";
 
 describe("GroupTypeSchema", () => {
@@ -158,6 +159,24 @@ describe("UpdateMeSchema", () => {
 
   it("rejects extra keys (.strict)", () => {
     expect(() => UpdateMeSchema.parse({ paused: true, role: "leader" })).toThrow();
+  });
+});
+
+describe("AddNoPhoneSchema", () => {
+  it("accepts a name", () => {
+    expect(AddNoPhoneSchema.parse({ name: "Layla" }).name).toBe("Layla");
+  });
+
+  it("trims the name", () => {
+    expect(AddNoPhoneSchema.parse({ name: "  Layla  " }).name).toBe("Layla");
+  });
+
+  it("rejects an empty name", () => {
+    expect(() => AddNoPhoneSchema.parse({ name: "" })).toThrow();
+  });
+
+  it("rejects extra keys", () => {
+    expect(() => AddNoPhoneSchema.parse({ name: "Layla", phone: "+1" })).toThrow();
   });
 });
 

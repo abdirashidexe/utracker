@@ -4,7 +4,7 @@
  * Leader / Family-member view (SPEC §2):
  *   - Offline banner
  *   - Sharing status box
- *   - Summary line "N of M seen in the last 5 min"
+ *   - Summary line "N of M seen in the last 5 min" (or headcount count)
  *   - Sorted member list with full MemberRow
  *   - QR code modal (tap join code)
  *   - Leave button
@@ -13,6 +13,7 @@
  *   - Group name + sharing status
  *   - "Your leader" section (server already filters visibility)
  *   - Meeting point
+ *   - "I'm here" during a headcount
  */
 import { useEffect, useState } from "react";
 import {
@@ -31,7 +32,13 @@ import { useRouter } from "expo-router";
 import { useTranslation } from "react-i18next";
 import * as Notifications from "expo-notifications";
 import type { MemberView } from "@ayna/shared";
-import { sortMembers, rosterSummary, computeStatus } from "../../utils/member";
+import {
+  sortMembers,
+  sortHeadcountMembers,
+  rosterSummary,
+  headcountSummary,
+  computeStatus,
+} from "../../utils/member";
 import { useGroupContext } from "../../context/GroupContext";
 import { MemberRow } from "../../ui/MemberRow";
 import { QrModal } from "../../ui/QrModal";
@@ -47,12 +54,22 @@ function minutesAgo(fixTime: number, serverTime: number): number {
 export default function RosterScreen() {
   const { t } = useTranslation();
   const router = useRouter();
-  const { data, isOffline, cacheAge, sharingMode, hasPending, lastSentAt, renderTime, leave } =
-    useGroupContext();
+  const {
+    data,
+    isOffline,
+    cacheAge,
+    sharingMode,
+    hasPending,
+    lastSentAt,
+    renderTime,
+    leave,
+    refresh,
+  } = useGroupContext();
 
   const [qrVisible, setQrVisible] = useState(false);
   const [alertsOn, setAlertsOn] = useState(true);
   const [findingId, setFindingId] = useState<number | null>(null);
+  const [busy, setBusy] = useState(false);
 
   useEffect(() => {
     void Notifications.getPermissionsAsync().then((p) => setAlertsOn(p.granted));
@@ -64,16 +81,43 @@ export default function RosterScreen() {
     data.me.role === "leader" ||
     data.me.role === "co_leader";
 
+  const isLeader = Boolean(data && (data.me.role === "leader" || data.me.role === "co_leader"));
   const canActOnOthers = Boolean(isLeaderOrFamily);
+  const headcountActive = Boolean(data?.group.headcount?.active);
 
   const serverTime = data?.server_time ?? renderTime;
 
   const allMembers: MemberView[] = data ? [data.me, ...data.members] : [];
 
-  const otherSorted = data ? sortMembers(data.members, serverTime) : [];
-  const rosterList = data ? [data.me, ...otherSorted] : [];
+  const otherSorted = data
+    ? headcountActive
+      ? sortHeadcountMembers(data.members)
+      : sortMembers(data.members, serverTime)
+    : [];
+  const rosterList = data
+    ? headcountActive
+      ? sortHeadcountMembers([data.me, ...data.members])
+      : [data.me, ...otherSorted]
+    : [];
 
   const { seen, total, lost } = rosterSummary(allMembers, serverTime);
+  const { present, total: headcountTotal } = headcountSummary(allMembers);
+
+  const showActionError = () => {
+    Alert.alert(t("common.error"), t("headcount.needNetwork"));
+  };
+
+  const runAction = async (fn: () => Promise<void>) => {
+    setBusy(true);
+    try {
+      await fn();
+      await refresh();
+    } catch {
+      showActionError();
+    } finally {
+      setBusy(false);
+    }
+  };
 
   const renderSharingStatus = () => {
     let statusText: string;
@@ -145,7 +189,6 @@ export default function RosterScreen() {
   const renderMeeting = () => {
     if (!data) return null;
     const mp = data.group.meeting_point;
-    const isLeader = data.me.role === "leader" || data.me.role === "co_leader";
     return (
       <View>
         <Text style={styles.sectionHeading}>{t("roster.meeting_point_heading")}</Text>
@@ -187,8 +230,26 @@ export default function RosterScreen() {
       {
         text: t("roster.mark_found"),
         onPress: () => {
-          void api.deleteMemberLost(member.id).catch(() => {
-            Alert.alert(t("common.error"));
+          void api
+            .deleteMemberLost(member.id)
+            .then(() => refresh())
+            .catch(() => {
+              Alert.alert(t("common.error"));
+            });
+        },
+      },
+    ]);
+  };
+
+  const handleRemove = (member: MemberView) => {
+    Alert.alert(t("headcount.remove"), t("headcount.removeConfirm", { name: member.name }), [
+      { text: t("group.leaveCancel"), style: "cancel" },
+      {
+        text: t("headcount.remove"),
+        style: "destructive",
+        onPress: () => {
+          void runAction(async () => {
+            await api.deleteMember(member.id);
           });
         },
       },
@@ -196,13 +257,66 @@ export default function RosterScreen() {
   };
 
   const rowActions = (member: MemberView, isSelf: boolean) => {
-    if (isSelf || !canActOnOthers) return {};
     const status = computeStatus(member, serverTime);
-    return {
-      onFind: status === "stale" ? () => void handleFind(member) : undefined,
-      onMarkFound: status === "lost" ? () => handleMarkFound(member) : undefined,
-      finding: findingId === member.id,
-    };
+    const actions: {
+      onFind?: () => void;
+      onMarkFound?: () => void;
+      finding?: boolean;
+      onMarkHere?: () => void;
+      onUnmarkHere?: () => void;
+      onRemove?: () => void;
+      headcountActive?: boolean;
+    } = { headcountActive };
+
+    if (!isSelf && canActOnOthers) {
+      if (member.has_phone !== false && status === "stale") {
+        actions.onFind = () => void handleFind(member);
+        actions.finding = findingId === member.id;
+      }
+      if (status === "lost") {
+        actions.onMarkFound = () => handleMarkFound(member);
+      }
+    }
+
+    if (headcountActive && isLeader) {
+      if (!member.checked_in) {
+        actions.onMarkHere = () => {
+          void runAction(async () => {
+            if (isSelf) await api.checkInSelf();
+            else await api.markMemberHere(member.id);
+          });
+        };
+      } else {
+        actions.onUnmarkHere = () => {
+          void runAction(async () => {
+            await api.unmarkMemberHere(member.id);
+          });
+        };
+      }
+    }
+
+    if (isLeader && member.has_phone === false) {
+      actions.onRemove = () => handleRemove(member);
+    }
+
+    return actions;
+  };
+
+  const renderImHere = () => {
+    if (!data || !headcountActive) return null;
+    if (data.me.checked_in) {
+      return <Text style={styles.hereConfirm}>{t("headcount.youAreHere")}</Text>;
+    }
+    return (
+      <Button
+        label={t("headcount.imHere")}
+        onPress={() => {
+          void runAction(() => api.checkInSelf());
+        }}
+        loading={busy}
+        style={styles.headcountBtn}
+      />
+    );
   };
 
   if (!data) {
@@ -225,6 +339,8 @@ export default function RosterScreen() {
         <ScrollView contentContainerStyle={styles.inner}>
           <Text style={styles.groupName}>{data.group.name}</Text>
           {renderSharingStatus()}
+
+          {renderImHere()}
 
           <Text style={styles.sectionHeading}>{t("roster.your_leader")}</Text>
           <View style={styles.card}>
@@ -250,8 +366,9 @@ export default function RosterScreen() {
     );
   }
 
-  const summaryText =
-    lost > 0
+  const summaryText = headcountActive
+    ? t("headcount.summary", { present, total: headcountTotal })
+    : lost > 0
       ? t("roster.summary_lost", { lost, seen, total })
       : seen === total
         ? t("roster.summary_all", { total })
@@ -292,6 +409,41 @@ export default function RosterScreen() {
 
         {renderSharingStatus()}
         {renderMeeting()}
+
+        {isLeader && !headcountActive ? (
+          <Button
+            label={t("headcount.start")}
+            onPress={() => {
+              void runAction(() => api.startHeadcount());
+            }}
+            variant="secondary"
+            loading={busy}
+            style={styles.headcountBtn}
+          />
+        ) : null}
+
+        {isLeader && headcountActive ? (
+          <Button
+            label={t("headcount.end")}
+            onPress={() => {
+              void runAction(() => api.endHeadcount());
+            }}
+            variant="secondary"
+            loading={busy}
+            style={styles.headcountBtn}
+          />
+        ) : null}
+
+        {!isLeader ? renderImHere() : null}
+
+        {isLeader ? (
+          <Button
+            label={t("headcount.addNoPhone")}
+            onPress={() => router.push("/group/add-no-phone")}
+            variant="secondary"
+            style={styles.headcountBtn}
+          />
+        ) : null}
 
         <Text style={styles.summary}>{summaryText}</Text>
 
@@ -419,4 +571,11 @@ const styles = StyleSheet.create({
   },
 
   leaveBtn: { marginTop: 8 },
+  headcountBtn: { marginBottom: 12 },
+  hereConfirm: {
+    fontSize: 18,
+    fontWeight: "600",
+    color: "#000",
+    marginVertical: 12,
+  },
 });

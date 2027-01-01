@@ -20,6 +20,10 @@ interface Props {
   onFind?: () => void;
   onMarkFound?: () => void;
   finding?: boolean;
+  onMarkHere?: () => void;
+  onUnmarkHere?: () => void;
+  onRemove?: () => void;
+  headcountActive?: boolean;
 }
 
 function formatAge(
@@ -40,6 +44,10 @@ export function MemberRow({
   onFind,
   onMarkFound,
   finding = false,
+  onMarkHere,
+  onUnmarkHere,
+  onRemove,
+  headcountActive = false,
 }: Props) {
   const { t } = useTranslation();
   const status = computeStatus(member, serverTime);
@@ -64,16 +72,28 @@ export function MemberRow({
 
         <StatusBadge status={status} size="small" />
 
-        <Text style={styles.meta}>
-          {member.position ? formatAge(member.position.fix_time, serverTime, t) : t("roster.never")}
-          {member.position?.accuracy != null ? `  ±${Math.round(member.position.accuracy)} m` : ""}
-          {member.position?.battery_level != null
-            ? `  🔋 ${Math.round(member.position.battery_level * 100)}%`
-            : ""}
-        </Text>
+        {member.has_phone !== false ? (
+          <Text style={styles.meta}>
+            {member.position
+              ? formatAge(member.position.fix_time, serverTime, t)
+              : t("roster.never")}
+            {member.position?.accuracy != null
+              ? `  ±${Math.round(member.position.accuracy)} m`
+              : ""}
+            {member.position?.battery_level != null
+              ? `  🔋 ${Math.round(member.position.battery_level * 100)}%`
+              : ""}
+          </Text>
+        ) : null}
 
-        {!member.background_allowed ? (
+        {member.has_phone !== false && !member.background_allowed ? (
           <Text style={styles.foregroundOnly}>{t("group.foregroundOnly")}</Text>
+        ) : null}
+
+        {headcountActive ? (
+          <Text style={styles.meta}>
+            {member.checked_in ? t("headcount.here") : t("headcount.missing")}
+          </Text>
         ) : null}
 
         {onMarkFound ? (
@@ -100,9 +120,42 @@ export function MemberRow({
             </Text>
           </TouchableOpacity>
         ) : null}
+
+        {onMarkHere ? (
+          <TouchableOpacity
+            style={styles.actionBtn}
+            onPress={onMarkHere}
+            accessibilityRole="button"
+            accessibilityLabel={`${t("headcount.markHere")} ${member.name}`}
+          >
+            <Text style={styles.actionText}>{t("headcount.markHere")}</Text>
+          </TouchableOpacity>
+        ) : null}
+
+        {onUnmarkHere ? (
+          <TouchableOpacity
+            style={styles.actionBtn}
+            onPress={onUnmarkHere}
+            accessibilityRole="button"
+            accessibilityLabel={`${t("headcount.unmark")} ${member.name}`}
+          >
+            <Text style={styles.actionText}>{t("headcount.unmark")}</Text>
+          </TouchableOpacity>
+        ) : null}
+
+        {onRemove ? (
+          <TouchableOpacity
+            style={styles.actionBtn}
+            onPress={onRemove}
+            accessibilityRole="button"
+            accessibilityLabel={`${t("headcount.remove")} ${member.name}`}
+          >
+            <Text style={styles.actionText}>{t("headcount.remove")}</Text>
+          </TouchableOpacity>
+        ) : null}
       </View>
 
-      {!isSelf && member.phone ? (
+      {!isSelf && member.has_phone !== false && member.phone ? (
         <TouchableOpacity
           style={styles.callBtn}
           onPress={handleCall}

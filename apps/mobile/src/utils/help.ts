@@ -79,8 +79,9 @@ export function buildLostSms(fix: LocalFix | null, copy: SmsCopy): string {
 }
 
 export function recipientsForLost(data: GetGroupResponse): MemberView[] {
+  const withPhone = data.members.filter((m) => m.has_phone !== false);
   if (data.group.type === "family") {
-    return data.members;
+    return withPhone;
   }
-  return data.members.filter((m) => m.role === "leader" || m.role === "co_leader");
+  return withPhone.filter((m) => m.role === "leader" || m.role === "co_leader");
 }

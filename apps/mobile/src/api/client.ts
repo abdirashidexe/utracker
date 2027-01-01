@@ -6,6 +6,7 @@
  * 401 (invalid token) and 410 (trip ended).
  */
 import type {
+  AddNoPhoneBody,
   CreateGroupBody,
   CreateGroupResponse,
   GetGroupResponse,
@@ -13,6 +14,7 @@ import type {
   JoinResponse,
   LostBody,
   MeetingPointBody,
+  MemberView,
   PositionPayload,
   PushTokenBody,
   UpdateGroupBody,
@@ -174,5 +176,34 @@ export const api = {
 
   async deleteMeetingPoint(): Promise<void> {
     await request("DELETE", "/group/meeting-point");
+  },
+
+  async startHeadcount(): Promise<void> {
+    await request("POST", "/group/headcount");
+  },
+
+  async endHeadcount(): Promise<void> {
+    await request("DELETE", "/group/headcount");
+  },
+
+  async checkInSelf(): Promise<void> {
+    await request("POST", "/me/headcount");
+  },
+
+  async markMemberHere(id: number): Promise<void> {
+    await request("POST", `/members/${id}/headcount`);
+  },
+
+  async unmarkMemberHere(id: number): Promise<void> {
+    await request("DELETE", `/members/${id}/headcount`);
+  },
+
+  async addNoPhoneMember(body: AddNoPhoneBody): Promise<MemberView> {
+    const data = await request("POST", "/members", body);
+    return (data as { member: MemberView }).member;
+  },
+
+  async deleteMember(id: number): Promise<void> {
+    await request("DELETE", `/members/${id}`);
   },
 };

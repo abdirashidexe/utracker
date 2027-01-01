@@ -34,6 +34,8 @@ export interface GroupRow {
   meeting_lng: number | null;
   meeting_note: string;
   meeting_set_at: number | null;
+  // Phase 6
+  headcount_started_at: number | null;
 }
 
 export interface MemberRow {
@@ -52,6 +54,9 @@ export interface MemberRow {
   lost_at: number | null;
   lost_alert_id: string | null;
   last_find_at: number | null;
+  // Phase 6
+  has_phone: 0 | 1;
+  checked_in_at: number | null;
 }
 
 export interface MemberWithPositionRow extends MemberRow {
@@ -137,6 +142,15 @@ const MIGRATIONS: Migration[] = [
       ALTER TABLE groups ADD COLUMN meeting_set_at INTEGER;
     `);
   },
+
+  // 3 – Phase 6: headcount and no-phone members
+  (db) => {
+    db.exec(`
+      ALTER TABLE members ADD COLUMN has_phone INTEGER NOT NULL DEFAULT 1;
+      ALTER TABLE members ADD COLUMN checked_in_at INTEGER;
+      ALTER TABLE groups ADD COLUMN headcount_started_at INTEGER;
+    `);
+  },
 ];
 
 // ---------------------------------------------------------------------------
@@ -190,6 +204,10 @@ export function buildGroupView(group: GroupRow, requesterRole: Role): GroupView 
     hotel_address: group.hotel_address,
     hotel_address_ar: group.hotel_address_ar,
     meeting_point,
+    headcount: {
+      active: group.headcount_started_at != null,
+      started_at: group.headcount_started_at ?? null,
+    },
   };
 }
 
@@ -216,5 +234,7 @@ export function buildMemberView(row: MemberWithPositionRow): MemberView {
     background_allowed: Boolean(row.background_allowed),
     position,
     lost_at: row.lost_at ?? null,
+    has_phone: row.has_phone !== 0,
+    checked_in: row.checked_in_at != null,
   };
 }

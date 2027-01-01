@@ -25,7 +25,7 @@
       _(App must be runnable after this phase.)_
       I'm lost, meeting point, Find, push notifications.
 
-- [ ] **Phase 6 – Groups**
+- [x] **Phase 6 – Groups**
       Headcount and no-phone members.
 
 - [ ] **Phase 7 – Harden**
@@ -117,3 +117,7 @@ first EAS build; nothing else can proceed without them.
    - Redeploy the Phase 5 server before testing I'm lost, Find and meeting
      point. The live VPS still has the Phase 4 schema until you pull and
      restart.
+
+9. **Phase 6 server redeploy**
+   - Pull and restart the VPS before testing headcount or no-phone members.
+     The live server still has the Phase 5 schema until you do.

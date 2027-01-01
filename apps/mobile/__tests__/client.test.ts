@@ -141,3 +141,29 @@ test("calls the correct URL", async () => {
   const [url] = mockFetch.mock.calls[0] as [string];
   expect(url).toContain("/group");
 });
+
+test("startHeadcount posts to /group/headcount", async () => {
+  mockFetch.mockReturnValue(ok200({ group: {} }));
+  await api.startHeadcount();
+  const [url, opts] = mockFetch.mock.calls[0] as [string, RequestInit];
+  expect(url).toContain("/group/headcount");
+  expect(opts.method).toBe("POST");
+});
+
+test("checkInSelf posts to /me/headcount", async () => {
+  mockFetch.mockReturnValue(ok204());
+  await api.checkInSelf();
+  const [url, opts] = mockFetch.mock.calls[0] as [string, RequestInit];
+  expect(url).toContain("/me/headcount");
+  expect(opts.method).toBe("POST");
+});
+
+test("addNoPhoneMember posts the name to /members", async () => {
+  mockFetch.mockReturnValue(ok200({ member: { id: 9, name: "Layla" } }));
+  const member = await api.addNoPhoneMember({ name: "Layla" });
+  expect(member.name).toBe("Layla");
+  const [url, opts] = mockFetch.mock.calls[0] as [string, RequestInit];
+  expect(url).toContain("/members");
+  expect(opts.method).toBe("POST");
+  expect(opts.body).toBe(JSON.stringify({ name: "Layla" }));
+});

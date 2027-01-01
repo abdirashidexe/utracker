@@ -738,7 +738,7 @@ describe("migration v1 → v2 keeps data", () => {
     raw.close();
 
     const db = openDb(dbPath);
-    expect(db.pragma("user_version", { simple: true })).toBe(2);
+    expect(db.pragma("user_version", { simple: true })).toBe(3);
 
     const app = createApp({ db, pushSender: new NoopPushSender() });
     const check = await request(app).get("/group").set("Authorization", `Bearer ${token}`);
@@ -747,6 +747,8 @@ describe("migration v1 → v2 keeps data", () => {
     expect(check.body.me.position.lat).toBeCloseTo(21.42);
     expect(check.body.group.meeting_point).toBeNull();
     expect(check.body.me.lost_at).toBeNull();
+    expect(check.body.me.has_phone).toBe(true);
+    expect(check.body.group.headcount.active).toBe(false);
     db.close();
   });
 });

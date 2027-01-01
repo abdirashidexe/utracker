@@ -18,6 +18,8 @@ function member(
     background_allowed: true,
     position: null,
     lost_at: null,
+    has_phone: true,
+    checked_in: false,
     ...overrides,
   };
 }
@@ -35,6 +37,7 @@ function group(overrides?: Partial<GetGroupResponse>): GetGroupResponse {
       hotel_address: "Road",
       hotel_address_ar: "طريق",
       meeting_point: null,
+      headcount: { active: false, started_at: null },
     },
     me: member({ id: 2, role: "member", name: "Me", phone: "+1999" }),
     members: [

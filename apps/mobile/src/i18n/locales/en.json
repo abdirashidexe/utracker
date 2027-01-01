@@ -116,6 +116,25 @@
     "tab_roster": "Roster",
     "tab_map": "Map"
   },
+  "headcount": {
+    "start": "Start headcount",
+    "end": "End headcount",
+    "imHere": "I'm here",
+    "youAreHere": "You are marked here.",
+    "summary": "{{present}} of {{total}} here",
+    "here": "Here",
+    "missing": "Not here yet",
+    "markHere": "Mark here",
+    "unmark": "Not here",
+    "remove": "Remove",
+    "removeConfirm": "Remove {{name}} from the group?",
+    "addNoPhone": "Add person without a phone",
+    "addTitle": "Add person without a phone",
+    "addName": "Name",
+    "addNamePlaceholder": "e.g. Layla",
+    "addButton": "Add",
+    "needNetwork": "Connect to the internet, then try again."
+  },
   "map": {
     "no_positions": "No positions available yet",
     "last_seen": "Last seen {{time}}"

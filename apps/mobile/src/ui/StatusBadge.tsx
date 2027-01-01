@@ -15,11 +15,13 @@ interface Props {
 }
 
 const I18N_KEY: Record<StatusKey, string> = {
+  lost: 'roster.status_lost',
   fresh: 'roster.status_fresh',
   aging: 'roster.status_aging',
   stale: 'roster.status_stale',
   paused: 'roster.status_paused',
   no_location: 'roster.status_no_location',
+  no_phone: 'roster.status_no_phone',
 };
 
 export function StatusBadge({ status, size = 'normal' }: Props) {

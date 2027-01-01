@@ -116,6 +116,25 @@
     "tab_roster": "الأعضاء",
     "tab_map": "الخريطة"
   },
+  "headcount": {
+    "start": "بدء تعداد الحضور",
+    "end": "إنهاء تعداد الحضور",
+    "imHere": "أنا هنا",
+    "youAreHere": "تم تسجيلك حاضرًا.",
+    "summary": "{{present}} من أصل {{total}} حاضرون",
+    "here": "حاضر",
+    "missing": "غير حاضر بعد",
+    "markHere": "تسجيل الحضور",
+    "unmark": "غير حاضر",
+    "remove": "إزالة",
+    "removeConfirm": "إزالة {{name}} من المجموعة؟",
+    "addNoPhone": "إضافة شخص بلا هاتف",
+    "addTitle": "إضافة شخص بلا هاتف",
+    "addName": "الاسم",
+    "addNamePlaceholder": "مثال: ليلى",
+    "addButton": "إضافة",
+    "needNetwork": "اتصل بالإنترنت ثم حاول مرة أخرى."
+  },
   "map": {
     "no_positions": "لا توجد مواقع متاحة بعد",
     "last_seen": "آخر ظهور {{time}}"

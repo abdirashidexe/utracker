@@ -4,6 +4,100 @@ Entries are newest-first. Hard-to-undo decisions are tagged **REVIEW**.
 
 ---
 
+## Phase 6 – Groups
+
+### Leaders and co-leaders run headcount; members only mark themselves
+
+**What:** Leaders and co-leaders start/end a headcount, add/remove no-phone
+members, and mark anyone present. Phone-holding members can only POST
+`/me/headcount` for themselves.
+**Why:** Spec: "A leader starts one" and "leaders can mark anyone". Co-leaders
+already act as leaders for meeting point and group updates.
+**How to undo:** Allow family members to start a headcount, or restrict
+start/end to the leader role only.
+
+---
+
+### One active headcount stored on the group and members
+
+**What:** `groups.headcount_started_at` and `members.checked_in_at`. Starting
+clears old check-ins; ending clears them again. A second start returns 409.
+**Why:** Spec needs a live count and who is missing. One active headcount is
+enough; history is not in the MVP.
+**How to undo:** Add a `headcounts` table if past sessions must be kept.
+
+---
+
+### No push when a headcount starts
+
+**What:** Starting a headcount updates the group only. Members see **I'm here**
+on the next poll.
+**Why:** The spec does not ask for a notification. Same pattern as meeting-point
+changes.
+**How to undo:** Send a push from `POST /group/headcount`.
+
+---
+
+### No-phone members get a discarded token hash
+
+**What:** `POST /members` inserts `has_phone = 0`, `phone = ''`, and a hash of
+random bytes that is never returned. They cannot authenticate.
+**Why:** `token_hash` stays `NOT NULL UNIQUE` without rebuilding the table.
+**How to undo:** Make `token_hash` nullable and skip issuing a hash.
+
+---
+
+### Tour visibility is unchanged during a headcount
+
+**What:** A tour member's `GET /group` still returns only leaders plus self.
+They see `headcount.active` and their own `checked_in`.
+**Why:** Spec: visibility is enforced by server queries. Headcount does not
+let members see each other.
+**How to undo:** Widen the `GET /group` query during an active headcount.
+
+---
+
+### Roster GPS total includes no-phone members
+
+**What:** `rosterSummary` counts no-phone members in `total` and never as
+`seen`.
+**Why:** The roster question is still "N of M seen". They are in the group
+and cannot share a location.
+**How to undo:** Exclude `has_phone = 0` from `total`.
+
+---
+
+### Lost-alert recipients skip no-phone members
+
+**What:** `countLostRecipients` and push targets ignore `has_phone = 0`.
+**Why:** They cannot receive an alert. Counting them would say people were
+notified when they were not.
+**How to undo:** Count every other member row again.
+
+---
+
+### Last phone-holding member leaving deletes leftover no-phone rows
+
+**What:** If no phone-holding member remains, `DELETE /me` deletes the group.
+Leader-leave promotion skips no-phone members. No-phone members cannot be
+promoted.
+**Why:** No-phone members cannot use the app. A group with only those rows
+has nobody who can lead it.
+**How to undo:** Keep the group and block leave until a phone-holding leader
+exists.
+
+---
+
+### I'm here is idempotent; leaders can unmark
+
+**What:** A second `POST /me/headcount` is a no-op. Leaders can
+`DELETE /members/:id/headcount`. Members cannot uncheck themselves.
+**Why:** Retries after a dropped reply must not fail. Leaders need to fix a
+mis-tap.
+**How to undo:** Return 409 on a second check-in, or add `DELETE /me/headcount`.
+
+---
+
 ## Phase 5 – Alerts
 
 ### Alert is saved and the help card opens before the GPS fix

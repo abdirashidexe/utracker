@@ -34,6 +34,7 @@ export default function GroupLayout() {
         <Tabs.Screen name="map" options={{ title: t("roster.tab_map") }} />
         <Tabs.Screen name="lost" options={{ href: null, tabBarStyle: { display: "none" } }} />
         <Tabs.Screen name="meeting" options={{ href: null }} />
+        <Tabs.Screen name="add-no-phone" options={{ href: null }} />
       </Tabs>
     </GroupProvider>
   );

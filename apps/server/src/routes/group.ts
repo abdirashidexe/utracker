@@ -5,6 +5,8 @@
  *   POST   /group/code           – rotate the join code
  *   PUT    /group/meeting-point  – set or update the meeting point (leaders only)
  *   DELETE /group/meeting-point  – clear the meeting point (leaders only)
+ *   POST   /group/headcount      – start a headcount (leaders only)
+ *   DELETE /group/headcount      – end the headcount and clear check-ins
  */
 import { Router } from "express";
 import { MeetingPointBodySchema, UpdateGroupSchema } from "@ayna/shared";
@@ -32,7 +34,7 @@ export function makeGroupRouter(db: Db, now: () => number): Router {
     const rows = db
       .prepare(
         `SELECT m.id, m.name, m.phone, m.role, m.paused, m.background_allowed, m.joined_at,
-                m.group_id, m.token_hash, m.lost_at,
+                m.group_id, m.token_hash, m.lost_at, m.has_phone, m.checked_in_at,
                 p.lat, p.lng, p.accuracy, p.altitude, p.battery_level, p.fix_time, p.received_at
          FROM members m
          LEFT JOIN positions p ON p.member_id = m.id
@@ -172,6 +174,59 @@ export function makeGroupRouter(db: Db, now: () => number): Router {
          SET meeting_lat = NULL, meeting_lng = NULL, meeting_note = '', meeting_set_at = NULL
        WHERE id = ?`,
     ).run(groupId);
+
+    res.status(204).end();
+  });
+
+  // -------------------------------------------------------------------------
+  // POST /group/headcount – start a headcount
+  // -------------------------------------------------------------------------
+  router.post("/headcount", auth, (req, res) => {
+    const { groupId, role, tripEndsAt } = req.auth!;
+    const ts = now();
+
+    if (tripEndsAt < ts) {
+      res.status(410).json({ error: "Trip has ended" });
+      return;
+    }
+
+    if (role !== "leader" && role !== "co_leader") {
+      res.status(403).json({ error: "Only leaders can start a headcount" });
+      return;
+    }
+
+    const group = db.prepare("SELECT * FROM groups WHERE id = ?").get(groupId) as GroupRow;
+    if (group.headcount_started_at != null) {
+      res.status(409).json({ error: "A headcount is already in progress" });
+      return;
+    }
+
+    db.prepare("UPDATE members SET checked_in_at = NULL WHERE group_id = ?").run(groupId);
+    db.prepare("UPDATE groups SET headcount_started_at = ? WHERE id = ?").run(ts, groupId);
+
+    const updated = db.prepare("SELECT * FROM groups WHERE id = ?").get(groupId) as GroupRow;
+    res.json({ group: buildGroupView(updated, role) });
+  });
+
+  // -------------------------------------------------------------------------
+  // DELETE /group/headcount – end a headcount
+  // -------------------------------------------------------------------------
+  router.delete("/headcount", auth, (req, res) => {
+    const { groupId, role } = req.auth!;
+
+    if (role !== "leader" && role !== "co_leader") {
+      res.status(403).json({ error: "Only leaders can end a headcount" });
+      return;
+    }
+
+    const group = db.prepare("SELECT * FROM groups WHERE id = ?").get(groupId) as GroupRow;
+    if (group.headcount_started_at == null) {
+      res.status(400).json({ error: "No headcount is in progress" });
+      return;
+    }
+
+    db.prepare("UPDATE members SET checked_in_at = NULL WHERE group_id = ?").run(groupId);
+    db.prepare("UPDATE groups SET headcount_started_at = NULL WHERE id = ?").run(groupId);
 
     res.status(204).end();
   });

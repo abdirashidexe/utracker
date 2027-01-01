@@ -5,6 +5,7 @@
  *   PUT    /me/push-token   – register / update push notification token
  *   POST   /me/lost         – raise an I'm-lost alert
  *   DELETE /me/lost         – resolve own I'm-lost alert
+ *   POST   /me/headcount    – mark self present in an active headcount
  *   DELETE /me              – leave the group
  */
 import { Router } from "express";
@@ -30,9 +31,9 @@ function countLostRecipients(db: Db, groupId: number, memberId: number): number 
   const row = db
     .prepare(
       group.type === "family"
-        ? `SELECT COUNT(*) AS c FROM members WHERE group_id = ? AND id != ?`
+        ? `SELECT COUNT(*) AS c FROM members WHERE group_id = ? AND id != ? AND has_phone = 1`
         : `SELECT COUNT(*) AS c FROM members WHERE group_id = ? AND id != ?
-             AND role IN ('leader','co_leader')`,
+             AND role IN ('leader','co_leader') AND has_phone = 1`,
     )
     .get(groupId, memberId) as { c: number };
   return row.c;
@@ -193,10 +194,10 @@ export function makeMeRouter(db: Db, now: () => number, pushSender: PushSender):
       .prepare(
         group.type === "family"
           ? `SELECT id, name, push_token, push_locale, role
-             FROM members WHERE group_id = ? AND id != ?`
+             FROM members WHERE group_id = ? AND id != ? AND has_phone = 1`
           : `SELECT id, name, push_token, push_locale, role
              FROM members WHERE group_id = ? AND id != ?
-               AND role IN ('leader','co_leader')`,
+               AND role IN ('leader','co_leader') AND has_phone = 1`,
       )
       .all(groupId, memberId) as MemberPushRow[];
 
@@ -235,6 +236,36 @@ export function makeMeRouter(db: Db, now: () => number, pushSender: PushSender):
   });
 
   // -------------------------------------------------------------------------
+  // POST /me/headcount – mark self present
+  // -------------------------------------------------------------------------
+  router.post("/headcount", auth, (req, res) => {
+    const { memberId, groupId, tripEndsAt } = req.auth!;
+    const ts = now();
+
+    if (tripEndsAt < ts) {
+      res.status(410).json({ error: "Trip has ended" });
+      return;
+    }
+
+    const group = db
+      .prepare("SELECT headcount_started_at FROM groups WHERE id = ?")
+      .get(groupId) as { headcount_started_at: number | null };
+    if (group.headcount_started_at == null) {
+      res.status(400).json({ error: "No headcount is in progress" });
+      return;
+    }
+
+    const me = db
+      .prepare("SELECT checked_in_at FROM members WHERE id = ?")
+      .get(memberId) as { checked_in_at: number | null };
+    if (me.checked_in_at == null) {
+      db.prepare("UPDATE members SET checked_in_at = ? WHERE id = ?").run(ts, memberId);
+    }
+
+    res.status(204).end();
+  });
+
+  // -------------------------------------------------------------------------
   // DELETE /me – leave the group
   // -------------------------------------------------------------------------
   router.delete("/", auth, (req, res) => {
@@ -247,12 +278,27 @@ export function makeMeRouter(db: Db, now: () => number, pushSender: PushSender):
       return;
     }
 
+    const otherPhoneCount = (
+      db
+        .prepare(
+          "SELECT COUNT(*) AS c FROM members WHERE group_id = ? AND id != ? AND has_phone = 1",
+        )
+        .get(groupId, memberId) as { c: number }
+    ).c;
+
+    if (otherPhoneCount === 0) {
+      // Last phone-holding member – leftover no-phone rows cannot use the group.
+      db.prepare("DELETE FROM groups WHERE id = ?").run(groupId);
+      res.status(204).end();
+      return;
+    }
+
     if (me.role === "leader") {
-      // Try oldest co-leader first
+      // Try oldest co-leader who has a phone
       const nextLeader = db
         .prepare(
           `SELECT id FROM members
-           WHERE group_id = ? AND id != ? AND role = 'co_leader'
+           WHERE group_id = ? AND id != ? AND role = 'co_leader' AND has_phone = 1
            ORDER BY joined_at ASC LIMIT 1`,
         )
         .get(groupId, memberId) as { id: number } | undefined;
@@ -260,19 +306,6 @@ export function makeMeRouter(db: Db, now: () => number, pushSender: PushSender):
       if (nextLeader) {
         db.prepare("UPDATE members SET role = 'leader' WHERE id = ?").run(nextLeader.id);
       } else {
-        const otherCount = (
-          db
-            .prepare("SELECT COUNT(*) AS c FROM members WHERE group_id = ? AND id != ?")
-            .get(groupId, memberId) as { c: number }
-        ).c;
-
-        if (otherCount === 0) {
-          // Last member – delete the whole group (cascade removes self)
-          db.prepare("DELETE FROM groups WHERE id = ?").run(groupId);
-          res.status(204).end();
-          return;
-        }
-
         const group = db.prepare("SELECT type FROM groups WHERE id = ?").get(groupId) as GroupRow;
 
         if (group.type === "tour") {
@@ -282,11 +315,11 @@ export function makeMeRouter(db: Db, now: () => number, pushSender: PushSender):
           return;
         }
 
-        // Family with no co-leader: oldest remaining member becomes leader
+        // Family with no co-leader: oldest remaining phone-holding member becomes leader
         const oldest = db
           .prepare(
             `SELECT id FROM members
-             WHERE group_id = ? AND id != ?
+             WHERE group_id = ? AND id != ? AND has_phone = 1
              ORDER BY joined_at ASC LIMIT 1`,
           )
           .get(groupId, memberId) as { id: number };

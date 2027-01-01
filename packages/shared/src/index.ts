@@ -177,6 +177,14 @@ export const UpdateMemberSchema = z
   .strict();
 export type UpdateMemberBody = z.infer<typeof UpdateMemberSchema>;
 
+/** POST /members – leader/co-leader adds a member with no smartphone */
+export const AddNoPhoneSchema = z
+  .object({
+    name: NameSchema,
+  })
+  .strict();
+export type AddNoPhoneBody = z.infer<typeof AddNoPhoneSchema>;
+
 /** POST /me/lost */
 export const LostBodySchema = z
   .object({
@@ -239,6 +247,10 @@ export interface MemberView {
   position: PositionView | null;
   /** Unix ms: when I'm-lost was activated; null = not currently lost. */
   lost_at: number | null;
+  /** false = manually added member with no smartphone. */
+  has_phone: boolean;
+  /** true = marked present in the currently active headcount. */
+  checked_in: boolean;
 }
 
 export interface MeetingPointView {
@@ -247,6 +259,12 @@ export interface MeetingPointView {
   note: string;
   /** Unix ms: when the meeting point was last set. */
   set_at: number;
+}
+
+export interface HeadcountView {
+  active: boolean;
+  /** Unix ms: when the current headcount started; null if none is active. */
+  started_at: number | null;
 }
 
 export interface GroupView {
@@ -262,6 +280,7 @@ export interface GroupView {
   hotel_address_ar: string | null;
   /** null = no meeting point is currently set. */
   meeting_point: MeetingPointView | null;
+  headcount: HeadcountView;
 }
 
 export interface GetGroupResponse {
