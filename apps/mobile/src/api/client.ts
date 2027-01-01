@@ -19,6 +19,7 @@ import type {
   PushTokenBody,
   UpdateGroupBody,
   UpdateMeBody,
+  UpdateMemberBody,
 } from "@ayna/shared";
 import { API_URL } from "../config";
 import { loadToken } from "../session/storage";
@@ -43,10 +44,10 @@ export class ApiError extends Error {
 
 function apiErrorMessage(status: number): string {
   if (status === 0 || status >= 500) {
-    return "Cannot reach the server. Check that the server and tunnel are running.";
+    return "Cannot reach the server. Check your connection and try again.";
   }
   if (status === 404) {
-    return "Server not found (HTTP 404). Check that EXPO_PUBLIC_API_URL in .env is current.";
+    return "Not found.";
   }
   if (status === 401 || status === 403) {
     return "Not authorised.";
@@ -79,11 +80,16 @@ async function request(
   }
 
   console.log("[api]", method, `${API_URL}${path}`);
-  const res = await fetch(`${API_URL}${path}`, {
-    method,
-    headers,
-    body: body !== undefined ? JSON.stringify(body) : undefined,
-  });
+  let res: Response;
+  try {
+    res = await fetch(`${API_URL}${path}`, {
+      method,
+      headers,
+      body: body !== undefined ? JSON.stringify(body) : undefined,
+    });
+  } catch {
+    throw new ApiError(0, apiErrorMessage(0));
+  }
 
   if (res.status === 204) return undefined;
 
@@ -205,5 +211,9 @@ export const api = {
 
   async deleteMember(id: number): Promise<void> {
     await request("DELETE", `/members/${id}`);
+  },
+
+  async patchMember(id: number, body: UpdateMemberBody): Promise<void> {
+    await request("PATCH", `/members/${id}`, body);
   },
 };

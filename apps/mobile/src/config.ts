@@ -50,3 +50,6 @@ export const HEARTBEAT_MS = 4 * 60 * 1000;
 
 /** Polling interval for GET /group (milliseconds). */
 export const POLL_MS = 12_000;
+
+/** SPEC Phase 7: privacy policy URL. */
+export const PRIVACY_URL = "https://kasrahlabs.com/privacy";

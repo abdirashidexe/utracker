@@ -7,6 +7,10 @@ export default ({ config }: ConfigContext): ExpoConfig => ({
   ...config,
   name: "Ayna",
   slug: "ayna",
+  locales: {
+    en: "./locales/en.json",
+    ar: "./locales/ar.json",
+  },
   version: "1.0.0",
   scheme: "ayna",
   orientation: "portrait",
@@ -82,7 +86,13 @@ export default ({ config }: ConfigContext): ExpoConfig => ({
         cameraPermission: "Ayna uses your camera to scan the QR code to join a group.",
       },
     ],
-    "expo-localization",
+    [
+      "expo-localization",
+      {
+        supportedLocales: ["en", "ar"],
+        supportsRTL: true,
+      },
+    ],
     "expo-secure-store",
     [
       "expo-build-properties",

@@ -4,6 +4,68 @@ Entries are newest-first. Hard-to-undo decisions are tagged **REVIEW**.
 
 ---
 
+## Phase 7 – Harden
+
+### Display clock advances cached server_time
+
+**What:** Roster and map ages use `server_time + (now - sampled_at)`, where
+`sampled_at` is the last successful poll or the persisted `cached_at`. A
+cache with no `cached_at` uses `max(server_time, now)`.
+**Why:** A frozen cached `server_time` kept members Fresh and could label
+hours-old data “Just now” after a relaunch.
+**How to undo:** Pass `data.server_time` into `computeStatus` again.
+
+---
+
+### Leave is delete-my-data
+
+**What:** Leave still calls `DELETE /me`. The confirm copy says the name,
+phone, and last location are deleted now, and that backups can keep a copy
+for up to 7 days.
+**Why:** Phase 7 asks for delete-my-data. The server already deletes on leave.
+**How to undo:** Restore the old confirm string.
+
+---
+
+### Pause stops uploads; lost still sends a fix
+
+**What:** While paused, the client skips routine uploads and the server
+ignores `PUT /me/position` unless `lost_at` is set. I'm lost still uploads.
+Find while paused does not update the stored position.
+**Why:** Pausing must not make someone look Fresh. A lost person still needs
+a last-known pin.
+**How to undo:** Remove the paused check in `me.ts` and `queue.ts`.
+
+---
+
+### Language picker and restart for RTL
+
+**What:** Welcome offers English / العربية. The choice is stored in
+AsyncStorage. If `I18nManager.isRTL` does not match, the app asks the user
+to close and reopen. No `expo-updates` dependency.
+**Why:** Many pilgrims use English-locale phones. `forceRTL` applies on the
+next native reload.
+**How to undo:** Remove the picker and follow the device language only.
+
+---
+
+### Brand name stays Ayna in Arabic
+
+**What:** Arabic UI and the store listing use **Ayna**, not أين.
+**Why:** The product name is Ayna. Translating it hides the store listing.
+**How to undo:** Change `app_name` and `welcome.title` in `ar.json`.
+
+---
+
+### Dark theme and 18 pt labels deferred
+
+**What:** Phase 7 does not add a theme file or raise every label to 18 pt.
+**Why:** Those are Phase 4 design leftovers. Harden focused on honesty,
+failure states, RTL, and store docs.
+**How to undo:** Add a theme pass in a later change.
+
+---
+
 ## Phase 6 – Groups
 
 ### Leaders and co-leaders run headcount; members only mark themselves

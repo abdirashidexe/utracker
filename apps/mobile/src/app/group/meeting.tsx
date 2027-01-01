@@ -12,6 +12,8 @@ import { useTranslation } from "react-i18next";
 import * as Location from "expo-location";
 import { useGroupContext } from "../../context/GroupContext";
 import { api } from "../../api/client";
+import { userFacingError } from "../../api/errors";
+import { OfflineBanner } from "../../ui/OfflineBanner";
 import { HIGH_ACCURACY } from "../../config";
 import { approxDistanceM, haversineMetres, mapsWalkUrl } from "../../utils/help";
 import { loadLocalFix } from "../../alerts/lost";
@@ -23,7 +25,7 @@ const HARAM = { latitude: 21.4225, longitude: 39.8262 };
 export default function MeetingScreen() {
   const { t } = useTranslation();
   const router = useRouter();
-  const { data } = useGroupContext();
+  const { data, isOffline, cacheAge, renderTime, refresh } = useGroupContext();
   const mapRef = useRef<MapView>(null);
 
   const isLeader = data?.me.role === "leader" || data?.me.role === "co_leader";
@@ -73,7 +75,7 @@ export default function MeetingScreen() {
       });
       router.back();
     } catch (err) {
-      setError(err instanceof Error ? err.message : t("common.error"));
+      setError(userFacingError(err, t));
     } finally {
       setSaving(false);
     }
@@ -85,7 +87,7 @@ export default function MeetingScreen() {
       await api.deleteMeetingPoint();
       router.back();
     } catch (err) {
-      setError(err instanceof Error ? err.message : t("common.error"));
+      setError(userFacingError(err, t));
     } finally {
       setSaving(false);
     }
@@ -99,13 +101,22 @@ export default function MeetingScreen() {
   if (!data) {
     return (
       <SafeAreaView style={styles.safe}>
-        <Text style={styles.body}>{t("common.loading")}</Text>
+        {isOffline ? (
+          <>
+            <Text style={styles.body}>{t("group.offlineNoCache")}</Text>
+            <Text style={styles.body}>{t("group.offlineNext")}</Text>
+            <Button label={t("group.retry")} onPress={() => void refresh()} style={styles.btn} />
+          </>
+        ) : (
+          <Text style={styles.body}>{t("common.loading")}</Text>
+        )}
       </SafeAreaView>
     );
   }
 
   return (
     <SafeAreaView style={styles.safe}>
+      <OfflineBanner visible={isOffline} cacheAge={cacheAge} now={renderTime} />
       <Text style={styles.title}>{t("meeting.title")}</Text>
       {existing?.note ? <Text style={styles.note}>{existing.note}</Text> : null}
       {distance != null ? (
@@ -180,7 +191,7 @@ export default function MeetingScreen() {
               style={styles.btn}
             />
           ) : (
-            <Text style={styles.body}>{t("roster.meeting_point_none")}</Text>
+            <Text style={styles.body}>{t("meeting.noneMember")}</Text>
           )}
         </View>
       )}

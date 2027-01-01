@@ -5,7 +5,7 @@
  * Alert sent only after the server confirms.
  */
 import { useCallback, useEffect, useState } from "react";
-import { Linking, Platform, ScrollView, StyleSheet, Text, View } from "react-native";
+import { I18nManager, Linking, Platform, ScrollView, StyleSheet, Text, View } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 import { useRouter } from "expo-router";
 import { useTranslation } from "react-i18next";
@@ -122,10 +122,15 @@ export default function LostScreen() {
   return (
     <SafeAreaView style={styles.safe}>
       <ScrollView contentContainerStyle={styles.inner}>
-        <Text style={styles.arabic} accessibilityLanguage="ar">
-          لقد ضللت الطريق. من فضلك ساعدني في الاتصال بمشرف مجموعتي.
+        <Text
+          style={[styles.arabic, I18nManager.isRTL ? styles.arabicRtl : null]}
+          accessibilityLanguage="ar"
+        >
+          {t("lost.guardSentence")}
         </Text>
-        <Text style={styles.local}>{t("lost.helpSentence")}</Text>
+        {t("lost.helpSentence") !== t("lost.guardSentence") ? (
+          <Text style={styles.local}>{t("lost.helpSentence")}</Text>
+        ) : null}
 
         {info ? (
           <Text style={styles.line}>
@@ -135,7 +140,8 @@ export default function LostScreen() {
 
         {contact ? (
           <Text style={styles.line}>
-            {t("lost.leader")}: {contact.name} · {contact.phone}
+            {t("lost.leader")}: {contact.name} ·{" "}
+            <Text style={{ writingDirection: "ltr" }}>{contact.phone}</Text>
           </Text>
         ) : (
           <Text style={styles.line}>{t("lost.noLeader")}</Text>
@@ -201,6 +207,9 @@ const styles = StyleSheet.create({
     marginBottom: 16,
     textAlign: "right",
     writingDirection: "rtl",
+  },
+  arabicRtl: {
+    textAlign: "left",
   },
   local: { fontSize: 20, color: "#000", lineHeight: 28, marginBottom: 20 },
   heading: {

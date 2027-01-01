@@ -12,6 +12,7 @@ import { useState } from "react";
 import { useTranslation } from "react-i18next";
 import { normalizeJoinCode } from "@ayna/shared";
 import { api } from "../api/client";
+import { userFacingError } from "../api/errors";
 import { saveToken, saveGroupCache } from "../session/storage";
 import { Button } from "../ui/Button";
 import { TextField } from "../ui/TextField";
@@ -53,8 +54,7 @@ export default function JoinScreen() {
 
       router.replace("/disclosure");
     } catch (err) {
-      const msg = err instanceof Error ? err.message : t("common.error");
-      setError(msg);
+      setError(userFacingError(err, t, "join"));
     } finally {
       setLoading(false);
     }
@@ -88,6 +88,7 @@ export default function JoinScreen() {
           autoCapitalize="characters"
           maxLength={20}
           autoCorrect={false}
+          style={{ writingDirection: "ltr" }}
         />
 
         <TextField
@@ -106,6 +107,7 @@ export default function JoinScreen() {
           placeholder={t("join.phonePlaceholder")}
           keyboardType="phone-pad"
           maxLength={30}
+          style={{ writingDirection: "ltr" }}
         />
 
         {error ? <Text style={styles.errorText}>{error}</Text> : null}

@@ -12,7 +12,7 @@ Ayna answers one question: **Is everyone accounted for, and if not, where were t
 apps/mobile/   Expo SDK 58 app (TypeScript, Expo Router, dev-client builds)
 apps/server/   Express 5 + SQLite server
 packages/shared/ Zod schemas and types shared by both
-docs/          TASKS.md, DECISIONS.md, DEVICE_QA.md, DEPLOY.md (phase 2+)
+docs/          TASKS.md, DECISIONS.md, DEVICE_QA.md, DEPLOY.md, STORE_READINESS.md
 ```
 
 ## Prerequisites

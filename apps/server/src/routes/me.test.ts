@@ -170,6 +170,32 @@ describe("PUT /me/position", () => {
     expect(getRes.body.me.position.lat).toBeCloseTo(21.4225);
   });
 
+  it("ignores a position while the member is paused", async () => {
+    const app = makeApp();
+    const { token } = await createGroup(app);
+    const ts = Date.now();
+    await request(app)
+      .put("/me/position")
+      .set("Authorization", `Bearer ${token}`)
+      .send({ lat: 21.4225, lng: 39.8262, accuracy: 10, recorded_at: ts - 1000, sent_at: ts });
+
+    await request(app)
+      .patch("/me")
+      .set("Authorization", `Bearer ${token}`)
+      .send({ paused: true });
+
+    const pausedRes = await request(app)
+      .put("/me/position")
+      .set("Authorization", `Bearer ${token}`)
+      .send({ lat: 21.5, lng: 39.9, accuracy: 8, recorded_at: ts, sent_at: ts + 1000 });
+    expect(pausedRes.status).toBe(200);
+    expect(pausedRes.body.ignored).toBe(true);
+
+    const getRes = await request(app).get("/group").set("Authorization", `Bearer ${token}`);
+    expect(getRes.body.me.position.lat).toBeCloseTo(21.4225);
+    expect(getRes.body.me.paused).toBe(true);
+  });
+
   it("returns 410 when the trip has ended", async () => {
     let clockMs = Date.now();
     const tripEnd = clockMs + 5000;

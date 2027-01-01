@@ -24,6 +24,7 @@ export function TextField({ label, error, style, ...rest }: Props) {
       <TextInput
         style={[styles.input, error ? styles.inputError : undefined, style]}
         placeholderTextColor="#aaa"
+        textAlign="left"
         {...rest}
       />
       {error ? <Text style={styles.error}>{error}</Text> : null}

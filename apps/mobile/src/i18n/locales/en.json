@@ -5,7 +5,13 @@
     "title": "Ayna",
     "subtitle": "Stay connected with your group.",
     "create": "Create a group",
-    "join": "Join a group"
+    "join": "Join a group",
+    "language": "Language",
+    "english": "English",
+    "arabic": "العربية",
+    "privacy": "Privacy policy",
+    "removed": "You are no longer in this group. Join again with a new code if you were invited.",
+    "tripEnded": "This trip has ended. Location sharing has stopped. You can create or join another group."
   },
   "create": {
     "title": "Create group",
@@ -40,7 +46,10 @@
     "phonePlaceholder": "+966 5xx xxx xxxx",
     "button": "Join group",
     "scan_qr": "Scan QR code",
-    "scanner_permission_denied": "Camera access denied. Please enable it in Settings to scan QR codes."
+    "scanner_permission_denied": "Camera access denied. Enable it in Settings to scan QR codes.",
+    "badCode": "That code is wrong or the trip has ended. Check the code and try again.",
+    "badFormat": "Enter the 8-character group code.",
+    "throttled": "Too many tries. Wait a few minutes, then try again."
   },
   "disclosure": {
     "title": "Before sharing your location",
@@ -62,22 +71,32 @@
     "notifyTitle": "Get alerts from your group",
     "notifyExplain": "Ayna can tell you when someone is lost, or when someone is looking for you. Location sharing still works if you skip this.",
     "enableNotify": "Turn on alerts",
-    "skipNotify": "Not now"
+    "skipNotify": "Not now",
+    "deniedTitle": "Location is off",
+    "deniedBody": "Your group cannot see where you are. Open Settings, allow location, then return to Ayna.",
+    "privacy": "Privacy policy"
   },
   "group": {
     "shareCode": "Share code",
     "sharingBackground": "Sharing — also when the app is closed",
     "sharingForeground": "Updates only while the app is open",
     "sharingOff": "Location is off",
+    "sharingPaused": "Location sharing is paused",
+    "sharingNotification": "Sharing your location with your group.",
     "openSettings": "Open settings",
     "lastSent": "Last sent {{time}}",
     "pendingFix": "1 update waiting for signal",
     "offline": "Offline — showing info from {{time}}",
     "offlineNoCache": "Offline — no cached data",
+    "offlineNext": "Connect to the internet. Cached times keep getting older until then.",
+    "retry": "Try again",
     "leave": "Leave group",
-    "leaveConfirm": "Are you sure you want to leave this group?",
+    "leaveConfirm": "Leaving deletes your name, phone number, and last location from the group now. Server backups can keep a copy for up to 7 days.",
     "leaveCancel": "Cancel",
-    "leaveConfirmButton": "Leave",
+    "leaveConfirmButton": "Leave and delete",
+    "leaveNeedColeader": "Promote a co-leader first, then leave. A tour group needs a leader.",
+    "pause": "Pause sharing",
+    "resume": "Resume sharing",
     "neverSeen": "Never seen",
     "lastSeen": "Last seen {{time}}",
     "paused": "Paused",
@@ -104,17 +123,25 @@
     "mark_found_confirm": "Mark {{name}} as found?",
     "call": "Call",
     "just_now": "Just now",
-    "minutes_ago": "{{count}} min ago",
+    "minutes_ago_one": "{{count}} min ago",
+    "minutes_ago_other": "{{count}} min ago",
     "never": "Never",
     "your_leader": "Your leader",
     "meeting_point_heading": "Meeting Point",
-    "meeting_point_none": "No meeting point set",
+    "meeting_point_none": "No meeting point set. Ask a leader to drop a pin.",
     "im_lost_stub": "I'm lost",
     "show_qr": "Show QR code",
     "close_qr": "Close",
     "me_label": "You",
     "tab_roster": "Roster",
-    "tab_map": "Map"
+    "tab_map": "Map",
+    "accuracy": "±{{metres}} m",
+    "battery": "{{percent}}%",
+    "promote": "Make co-leader",
+    "demote": "Make member",
+    "promoteConfirm": "Make {{name}} a co-leader?",
+    "demoteConfirm": "Make {{name}} a member?",
+    "noLeaders": "No leader is listed. Connect to the internet, then try again."
   },
   "headcount": {
     "start": "Start headcount",
@@ -136,7 +163,7 @@
     "needNetwork": "Connect to the internet, then try again."
   },
   "map": {
-    "no_positions": "No positions available yet",
+    "no_positions": "No positions yet. Wait for members to share a location, or connect to the internet.",
     "last_seen": "Last seen {{time}}"
   },
   "lost": {
@@ -147,6 +174,7 @@
     "confirmBody": "This alerts your group and opens the help card.",
     "confirmYes": "I'm lost",
     "openCard": "Open help card",
+    "guardSentence": "لقد ضللت الطريق. من فضلك ساعدني في الاتصال بمشرف مجموعتي.",
     "helpSentence": "I am lost. Please help me contact my group leader.",
     "yourName": "Your name",
     "leader": "Leader",
@@ -161,7 +189,8 @@
     "smsIntro": "I am lost.",
     "smsNoLocation": "I have no location right now.",
     "smsAgeNow": "Location just now.",
-    "smsAge": "Location {{count}} min ago.",
+    "smsAge_one": "Location {{count}} min ago.",
+    "smsAge_other": "Location {{count}} min ago.",
     "smsAccuracy": "Accuracy about {{metres}} m."
   },
   "meeting": {
@@ -177,18 +206,23 @@
     "open": "Open",
     "directions": "Walking directions",
     "distance": "About {{metres}} m away",
-    "locationFailed": "Could not get your location. Move the map instead."
+    "locationFailed": "Could not get your location. Move the map instead.",
+    "noneMember": "No meeting point set. Ask a leader to drop a pin."
   },
   "alerts": {
-    "turnOn": "Turn on alerts"
+    "turnOn": "Turn on alerts",
+    "channel": "Alerts"
   },
   "common": {
     "loading": "Loading…",
     "error": "Something went wrong. Please try again.",
     "requiredFields": "Please fill in all fields.",
     "back": "Back",
+    "noNetwork": "No internet. Connect, then try again.",
     "role_leader": "Leader",
     "role_co_leader": "Co-leader",
-    "role_member": "Member"
+    "role_member": "Member",
+    "restartTitle": "Restart Ayna",
+    "restartBody": "Close the app completely, then open it again so the layout can switch language direction."
   }
 }

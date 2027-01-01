@@ -1,0 +1,8 @@
+{
+  "ios": {
+    "NSLocationWhenInUseUsageDescription": "يشارك Ayna موقعك مع مجموعتك حتى يرى الجميع بعضهم البعض.",
+    "NSLocationAlwaysAndWhenInUseUsageDescription": "يشارك Ayna موقعك في الخلفية حتى تجدك مجموعتك عندما يكون التطبيق مغلقًا.",
+    "NSLocationAlwaysUsageDescription": "يشارك Ayna موقعك في الخلفية حتى تجدك مجموعتك عندما يكون التطبيق مغلقًا.",
+    "NSCameraUsageDescription": "يستخدم Ayna الكاميرا لمسح رمز QR للانضمام إلى مجموعة."
+  }
+}

@@ -19,25 +19,30 @@ import { useRouter } from "expo-router";
 import { useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
 import * as Location from "expo-location";
-import type { GroupType } from "@ayna/shared";
+import type { GroupType, Role } from "@ayna/shared";
 import { loadGroupCache } from "../session/storage";
+import { PRIVACY_URL } from "../config";
 import { startSharing, type PermissionResult } from "../location/sharing";
 import { requestNotificationPermission, registerPushToken } from "../alerts/push";
 import { Button } from "../ui/Button";
 
-type Step = "info" | "ios_explain" | "notify" | "working";
+type Step = "info" | "denied" | "ios_explain" | "notify" | "working";
 
 export default function DisclosureScreen() {
   const { t } = useTranslation();
   const router = useRouter();
 
   const [groupType, setGroupType] = useState<GroupType>("family");
+  const [role, setRole] = useState<Role>("member");
   const [step, setStep] = useState<Step>("info");
   const [loading, setLoading] = useState(false);
 
   useEffect(() => {
     void loadGroupCache().then((cache) => {
-      if (cache) setGroupType(cache.group.type);
+      if (cache) {
+        setGroupType(cache.group.type);
+        setRole(cache.me.role);
+      }
     });
   }, []);
 
@@ -51,7 +56,7 @@ export default function DisclosureScreen() {
         // the "Location is off" state in the group screen.
         await startSharing("denied");
         setLoading(false);
-        setStep("notify");
+        setStep("denied");
         return;
       }
 
@@ -102,8 +107,33 @@ export default function DisclosureScreen() {
 
   const whoSees = (): string => {
     if (groupType === "family") return t("disclosure.whoSeesFamily");
+    if (role === "leader" || role === "co_leader") return t("disclosure.whoSeesTourLeader");
     return t("disclosure.whoSeesTourMember");
   };
+
+  if (step === "denied") {
+    return (
+      <SafeAreaView style={styles.safe}>
+        <View style={styles.inner}>
+          <Text style={styles.title}>{t("disclosure.deniedTitle")}</Text>
+          <Text style={styles.body}>{t("disclosure.deniedBody")}</Text>
+          <View style={styles.actions}>
+            <Button
+              label={t("disclosure.openSettings")}
+              onPress={() => void Linking.openSettings()}
+              style={styles.btn}
+            />
+            <Button
+              label={t("disclosure.continue")}
+              onPress={() => setStep("notify")}
+              variant="secondary"
+              style={styles.btn}
+            />
+          </View>
+        </View>
+      </SafeAreaView>
+    );
+  }
 
   if (step === "notify") {
     return (
@@ -183,6 +213,14 @@ export default function DisclosureScreen() {
           .
         </Text>
 
+        <Text
+          style={styles.privacy}
+          onPress={() => void Linking.openURL(PRIVACY_URL)}
+          accessibilityRole="link"
+        >
+          {t("disclosure.privacy")}
+        </Text>
+
         <View style={styles.actions}>
           <Button
             label={t("disclosure.continue")}
@@ -217,6 +255,13 @@ const styles = StyleSheet.create({
   body: { fontSize: 18, color: "#333", lineHeight: 26 },
   settingsNote: { fontSize: 16, color: "#555", marginTop: 24, lineHeight: 22 },
   settingsLink: { color: "#000", fontWeight: "600", textDecorationLine: "underline" },
+  privacy: {
+    fontSize: 16,
+    color: "#000",
+    fontWeight: "600",
+    textDecorationLine: "underline",
+    marginTop: 16,
+  },
   actions: { marginTop: 32, gap: 12 },
   btn: { width: "100%" },
 });

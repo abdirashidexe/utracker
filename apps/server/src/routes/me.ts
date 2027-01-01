@@ -90,6 +90,15 @@ export function makeMeRouter(db: Db, now: () => number, pushSender: PushSender):
       return;
     }
 
+    const pausedRow = db
+      .prepare("SELECT paused, lost_at FROM members WHERE id = ?")
+      .get(memberId) as { paused: number; lost_at: number | null } | undefined;
+    if (pausedRow?.paused && pausedRow.lost_at == null) {
+      // Acknowledge so a late flush does not retry, but keep the last position.
+      res.json({ ok: true, ignored: true });
+      return;
+    }
+
     const body = PositionPayloadSchema.parse(req.body);
 
     // Server-corrected fix time (clamped to [0, now])

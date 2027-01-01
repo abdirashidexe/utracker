@@ -21,7 +21,7 @@ import * as TaskManager from "expo-task-manager";
 import { LOCATION_TASK } from "../config";
 import { savePending, flush, loadLastSent } from "./queue";
 import { shouldSend } from "./filter";
-import { loadTripEndsAt } from "../session/storage";
+import { loadPaused, loadTripEndsAt } from "../session/storage";
 import { syncLost } from "../alerts/lost";
 
 TaskManager.defineTask<{ locations: Location.LocationObject[] }>(
@@ -39,6 +39,11 @@ TaskManager.defineTask<{ locations: Location.LocationObject[] }>(
       await Location.stopLocationUpdatesAsync(LOCATION_TASK).catch(() => {
         // ignore – task may already be stopping
       });
+      return;
+    }
+
+    if (await loadPaused()) {
+      await syncLost().catch(() => {});
       return;
     }
 

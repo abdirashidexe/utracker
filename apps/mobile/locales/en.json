@@ -1,0 +1,8 @@
+{
+  "ios": {
+    "NSLocationWhenInUseUsageDescription": "Ayna shares your location with your group so everyone can see each other.",
+    "NSLocationAlwaysAndWhenInUseUsageDescription": "Ayna shares your location in the background so your group can find you even when the app is closed.",
+    "NSLocationAlwaysUsageDescription": "Ayna shares your location in the background so your group can find you even when the app is closed.",
+    "NSCameraUsageDescription": "Ayna uses your camera to scan the QR code to join a group."
+  }
+}

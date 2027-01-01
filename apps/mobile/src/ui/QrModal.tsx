@@ -46,7 +46,9 @@ export function QrModal({ code, onClose }: Props) {
                 color="#000000"
                 backgroundColor="#ffffff"
               />
-              <Text style={styles.codeText}>{code}</Text>
+              <Text style={[styles.codeText, { writingDirection: "ltr" }]}>
+                {code}
+              </Text>
             </View>
           ) : null}
         </SafeAreaView>
@@ -73,7 +75,7 @@ const styles = StyleSheet.create({
   closeBtn: {
     position: 'absolute',
     top: 12,
-    right: 12,
+    end: 12,
     width: 56,
     height: 56,
     borderRadius: 28,

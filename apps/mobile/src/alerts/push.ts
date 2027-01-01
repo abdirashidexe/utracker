@@ -29,7 +29,7 @@ export function pushLocale(): "en" | "ar" {
 export async function ensureAlertsChannel(): Promise<void> {
   if (Platform.OS !== "android") return;
   await Notifications.setNotificationChannelAsync(ALERTS_CHANNEL_ID, {
-    name: "Alerts",
+    name: i18n.t("alerts.channel"),
     importance: AndroidImportance.MAX,
     vibrationPattern: [0, 250, 250, 250],
     lightColor: "#000000",

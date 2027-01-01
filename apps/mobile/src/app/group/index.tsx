@@ -44,6 +44,7 @@ import { MemberRow } from "../../ui/MemberRow";
 import { QrModal } from "../../ui/QrModal";
 import { Button } from "../../ui/Button";
 import { LostFooter } from "../../ui/LostFooter";
+import { OfflineBanner } from "../../ui/OfflineBanner";
 import { api } from "../../api/client";
 import { requestNotificationPermission, registerPushToken } from "../../alerts/push";
 
@@ -62,8 +63,10 @@ export default function RosterScreen() {
     hasPending,
     lastSentAt,
     renderTime,
+    clock,
     leave,
     refresh,
+    setPaused,
   } = useGroupContext();
 
   const [qrVisible, setQrVisible] = useState(false);
@@ -85,7 +88,7 @@ export default function RosterScreen() {
   const canActOnOthers = Boolean(isLeaderOrFamily);
   const headcountActive = Boolean(data?.group.headcount?.active);
 
-  const serverTime = data?.server_time ?? renderTime;
+  const serverTime = clock;
 
   const allMembers: MemberView[] = data ? [data.me, ...data.members] : [];
 
@@ -121,7 +124,9 @@ export default function RosterScreen() {
 
   const renderSharingStatus = () => {
     let statusText: string;
-    if (sharingMode === "background") {
+    if (data?.me.paused) {
+      statusText = t("group.sharingPaused");
+    } else if (sharingMode === "background") {
       statusText = t("group.sharingBackground");
     } else if (sharingMode === "foreground_only") {
       statusText = t("group.sharingForeground");
@@ -148,6 +153,17 @@ export default function RosterScreen() {
         )}
         {sentText ? <Text style={styles.sharingMeta}>{sentText}</Text> : null}
         {hasPending ? <Text style={styles.sharingMeta}>{t("group.pendingFix")}</Text> : null}
+        {sharingMode !== "off" ? (
+          <TouchableOpacity
+            onPress={() => {
+              void runAction(() => setPaused(!(data?.me.paused ?? false)));
+            }}
+          >
+            <Text style={styles.settingsLink}>
+              {data?.me.paused ? t("group.resume") : t("group.pause")}
+            </Text>
+          </TouchableOpacity>
+        ) : null}
         {!alertsOn ? (
           <TouchableOpacity
             onPress={() => {
@@ -169,22 +185,9 @@ export default function RosterScreen() {
     );
   };
 
-  const renderOfflineBanner = () => {
-    if (!isOffline) return null;
-    const ageMin = cacheAge != null ? minutesAgo(cacheAge, renderTime) : null;
-    return (
-      <View style={styles.offlineBanner}>
-        <Text style={styles.offlineText}>
-          {ageMin != null
-            ? t("group.offline", {
-                time:
-                  ageMin === 0 ? t("roster.just_now") : t("roster.minutes_ago", { count: ageMin }),
-              })
-            : t("group.offlineNoCache")}
-        </Text>
-      </View>
-    );
-  };
+  const renderOfflineBanner = () => (
+    <OfflineBanner visible={isOffline} cacheAge={cacheAge} now={renderTime} />
+  );
 
   const renderMeeting = () => {
     if (!data) return null;
@@ -265,6 +268,8 @@ export default function RosterScreen() {
       onMarkHere?: () => void;
       onUnmarkHere?: () => void;
       onRemove?: () => void;
+      onPromote?: () => void;
+      onDemote?: () => void;
       headcountActive?: boolean;
     } = { headcountActive };
 
@@ -299,6 +304,34 @@ export default function RosterScreen() {
       actions.onRemove = () => handleRemove(member);
     }
 
+    if (data?.me.role === "leader" && !isSelf && member.has_phone !== false) {
+      if (member.role === "member") {
+        actions.onPromote = () => {
+          Alert.alert(t("roster.promote"), t("roster.promoteConfirm", { name: member.name }), [
+            { text: t("group.leaveCancel"), style: "cancel" },
+            {
+              text: t("roster.promote"),
+              onPress: () => {
+                void runAction(() => api.patchMember(member.id, { role: "co_leader" }));
+              },
+            },
+          ]);
+        };
+      } else if (member.role === "co_leader") {
+        actions.onDemote = () => {
+          Alert.alert(t("roster.demote"), t("roster.demoteConfirm", { name: member.name }), [
+            { text: t("group.leaveCancel"), style: "cancel" },
+            {
+              text: t("roster.demote"),
+              onPress: () => {
+                void runAction(() => api.patchMember(member.id, { role: "member" }));
+              },
+            },
+          ]);
+        };
+      }
+    }
+
     return actions;
   };
 
@@ -323,7 +356,15 @@ export default function RosterScreen() {
     return (
       <SafeAreaView style={styles.safe}>
         <View style={styles.center}>
-          <Text style={styles.loadingText}>{t("common.loading")}</Text>
+          {isOffline ? (
+            <>
+              <Text style={styles.loadingText}>{t("group.offlineNoCache")}</Text>
+              <Text style={styles.emptyNext}>{t("group.offlineNext")}</Text>
+              <Button label={t("group.retry")} onPress={() => void refresh()} style={styles.retryBtn} />
+            </>
+          ) : (
+            <Text style={styles.loadingText}>{t("common.loading")}</Text>
+          )}
         </View>
         <LostFooter />
       </SafeAreaView>
@@ -344,12 +385,16 @@ export default function RosterScreen() {
 
           <Text style={styles.sectionHeading}>{t("roster.your_leader")}</Text>
           <View style={styles.card}>
-            {leaders.map((leader, idx) => (
-              <View key={leader.id}>
-                <MemberRow member={leader} serverTime={serverTime} />
-                {idx < leaders.length - 1 && <View style={styles.separator} />}
-              </View>
-            ))}
+            {leaders.length === 0 ? (
+              <Text style={styles.placeholderText}>{t("roster.noLeaders")}</Text>
+            ) : (
+              leaders.map((leader, idx) => (
+                <View key={leader.id}>
+                  <MemberRow member={leader} serverTime={serverTime} />
+                  {idx < leaders.length - 1 && <View style={styles.separator} />}
+                </View>
+              ))
+            )}
           </View>
 
           {renderMeeting()}
@@ -393,7 +438,9 @@ export default function RosterScreen() {
                 accessibilityRole="button"
                 accessibilityLabel={t("roster.show_qr")}
               >
-                <Text style={styles.code}>{data.group.join_code}</Text>
+                <Text style={[styles.code, { writingDirection: "ltr" }]}>
+                  {data.group.join_code}
+                </Text>
               </TouchableOpacity>
               <TouchableOpacity
                 style={styles.shareCodeBtn}
@@ -481,7 +528,15 @@ const styles = StyleSheet.create({
   safe: { flex: 1, backgroundColor: "#fff" },
   inner: { paddingHorizontal: 16, paddingBottom: 24 },
   center: { flex: 1, alignItems: "center", justifyContent: "center" },
-  loadingText: { fontSize: 18, color: "#555" },
+  loadingText: { fontSize: 18, color: "#555", textAlign: "center", paddingHorizontal: 24 },
+  emptyNext: {
+    fontSize: 16,
+    color: "#555",
+    textAlign: "center",
+    marginTop: 8,
+    paddingHorizontal: 24,
+  },
+  retryBtn: { marginTop: 16, minWidth: 160 },
 
   offlineBanner: {
     backgroundColor: "#ffd",

@@ -47,6 +47,7 @@ jest.mock("../src/api/client", () => ({
 jest.mock("../src/session/storage", () => ({
   clearSession: jest.fn().mockResolvedValue(undefined),
   loadTripEndsAt: jest.fn().mockResolvedValue(null),
+  loadPaused: jest.fn().mockResolvedValue(false),
 }));
 
 // ---------------------------------------------------------------------------

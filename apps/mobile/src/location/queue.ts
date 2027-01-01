@@ -15,7 +15,8 @@ import { getBatteryLevelAsync } from 'expo-battery';
 import type { LocationObject } from 'expo-location';
 import type { PositionPayload } from '@ayna/shared';
 import { api, ApiError } from '../api/client';
-import { clearSession } from '../session/storage';
+import { clearSession, loadPaused } from '../session/storage';
+import { loadLost } from '../alerts/lost';
 import type { LastSent } from './filter';
 
 // ---------------------------------------------------------------------------
@@ -89,6 +90,10 @@ export async function clearPending(): Promise<void> {
   await AsyncStorage.removeItem(QUEUE_KEY);
 }
 
+export async function hasPendingFix(): Promise<boolean> {
+  return (await loadPending()) != null;
+}
+
 export async function saveLastSent(
   lat: number,
   lng: number,
@@ -117,6 +122,15 @@ export async function loadLastSent(): Promise<LastSent | null> {
 export async function flush(): Promise<boolean> {
   const fix = await loadPending();
   if (!fix) return false;
+
+  // Paused members keep the last stored position, unless I'm-lost needs a fix.
+  if (await loadPaused()) {
+    const lost = await loadLost();
+    if (!lost || lost.status === "resolving") {
+      await clearPending();
+      return false;
+    }
+  }
 
   const payload: PositionPayload = {
     lat: fix.lat,

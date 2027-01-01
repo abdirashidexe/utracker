@@ -19,7 +19,8 @@ import { LOCATION_ACCURACY, LOCATION_TASK, DISTANCE_FILTER_M, HEARTBEAT_MS } fro
 import { savePending, flush, loadLastSent, saveLastSent } from './queue';
 import { shouldSend } from './filter';
 import { api } from '../api/client';
-import { saveSharingMode } from '../session/storage';
+import { loadPaused, saveSharingMode } from '../session/storage';
+import i18n from '../i18n';
 
 // ---------------------------------------------------------------------------
 // Module state
@@ -68,6 +69,7 @@ export async function startSharing(permResult: PermissionResult): Promise<void> 
           lng: loc.coords.longitude,
           timestamp: loc.timestamp,
         };
+        if (await loadPaused()) return;
         if (!shouldSend(fix, lastSent)) return;
         await savePending(loc);
         await flush().catch(() => {});
@@ -89,7 +91,7 @@ export async function startSharing(permResult: PermissionResult): Promise<void> 
     pausesUpdatesAutomatically: false,
     foregroundService: {
       notificationTitle: 'Ayna',
-      notificationBody: 'Sharing your location with your group.',
+      notificationBody: i18n.t('group.sharingNotification'),
       notificationColor: '#000000',
       // Keep the foreground service alive if the user swipes the app away.
       killServiceOnDestroy: false,
@@ -135,6 +137,7 @@ export function startForegroundHeartbeat(): () => void {
 
   const send = async () => {
     try {
+      if (await loadPaused()) return;
       const loc = await Location.getCurrentPositionAsync({
         accuracy: LOCATION_ACCURACY,
       });

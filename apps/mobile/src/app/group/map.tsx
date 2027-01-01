@@ -19,6 +19,8 @@ import type { MemberView } from "@ayna/shared";
 import { computeStatus, STATUS_COLORS } from "../../utils/member";
 import { useGroupContext } from "../../context/GroupContext";
 import { LostFooter } from "../../ui/LostFooter";
+import { OfflineBanner } from "../../ui/OfflineBanner";
+import { Button } from "../../ui/Button";
 
 // Masjid al-Haram fallback centre (SPEC §6 context: GPS in Makkah).
 const HARAM_REGION = {
@@ -40,9 +42,9 @@ function formatAgo(
 
 export default function MapScreen() {
   const { t } = useTranslation();
-  const { data, renderTime } = useGroupContext();
+  const { data, renderTime, clock, isOffline, cacheAge, refresh } = useGroupContext();
   const mapRef = useRef<MapView>(null);
-  const serverTime = data?.server_time ?? renderTime;
+  const serverTime = clock;
 
   const allMembers: MemberView[] = data ? [data.me, ...data.members] : [];
   const positioned = allMembers.filter((m) => m.position != null);
@@ -70,7 +72,15 @@ export default function MapScreen() {
     return (
       <SafeAreaView style={styles.safe}>
         <View style={styles.center}>
-          <Text style={styles.centerText}>{t("common.loading")}</Text>
+          {isOffline ? (
+            <>
+              <Text style={styles.centerText}>{t("group.offlineNoCache")}</Text>
+              <Text style={styles.centerText}>{t("group.offlineNext")}</Text>
+              <Button label={t("group.retry")} onPress={() => void refresh()} />
+            </>
+          ) : (
+            <Text style={styles.centerText}>{t("common.loading")}</Text>
+          )}
         </View>
         <LostFooter />
       </SafeAreaView>
@@ -81,6 +91,7 @@ export default function MapScreen() {
 
   return (
     <View style={styles.container}>
+      <OfflineBanner visible={isOffline} cacheAge={cacheAge} now={renderTime} />
       <MapView
         ref={mapRef}
         style={styles.map}
@@ -123,7 +134,9 @@ export default function MapScreen() {
                     <Text style={styles.calloutName}>{member.name}</Text>
                     <Text style={styles.calloutMeta}>{t("map.last_seen", { time: ageText })}</Text>
                     {pos.accuracy != null ? (
-                      <Text style={styles.calloutMeta}>±{Math.round(pos.accuracy)} m</Text>
+                      <Text style={styles.calloutMeta}>
+                        {t("roster.accuracy", { metres: Math.round(pos.accuracy) })}
+                      </Text>
                     ) : null}
                   </View>
                 </Callout>

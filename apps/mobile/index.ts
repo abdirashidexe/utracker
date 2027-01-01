@@ -6,7 +6,10 @@
  * background. We import the task module here, before expo-router/entry
  * bootstraps the React tree.
  *
- * Logged in docs/DECISIONS.md (Phase 3).
+ * i18n is imported next so forceRTL runs before the first screen paints.
+ *
+ * Logged in docs/DECISIONS.md (Phase 3 and Phase 7).
  */
-import './src/location/task';
-import 'expo-router/entry';
+import "./src/location/task";
+import "./src/i18n";
+import "expo-router/entry";

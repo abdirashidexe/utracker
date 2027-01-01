@@ -151,11 +151,79 @@ Redeploy the Phase 6 server before these checks.
 
 ## Phase 7 – Device QA scripts
 
-_(Full scripts added during phase 7.)_
+Redeploy the Phase 7 server first (paused members' positions are ignored).
+Background location, push and battery are unverified until these pass on a
+physical phone.
 
-- [ ] Locked-phone walk (30 min, Balanced accuracy)
-- [ ] Airplane mode toggle and reconnect
-- [ ] App swiped away; relaunch; location resumes
-- [ ] Android aggressive battery saver mode
-- [ ] 4-hour battery drain at Balanced accuracy
-- [ ] 4-hour battery drain at High accuracy
+### Locked-phone walk (30 min, Balanced accuracy)
+
+1. Two phones, same group, preview or production build, HTTPS API, mobile data.
+2. Confirm both show Fresh on the roster.
+3. Lock both phones. Walk a loop for 30 minutes. Do not open the app.
+4. Unlock Phone A. Phone B must still be Fresh or Aging, never stuck on a
+   cache-time "Just now" from 30 minutes ago.
+5. Repeat with the roles reversed.
+
+- [ ] Pass / fail / notes:
+
+### Airplane mode toggle and reconnect
+
+1. Phone B is sharing. Enable airplane mode.
+2. Phone A should show Phone B aging honestly (not frozen Fresh).
+3. On Phone A, enable airplane mode, kill and relaunch the app. The offline
+   banner must **not** say "Just now" for old cache. Ages must keep getting older.
+4. Restore network. Within one poll, live data returns and the banner clears.
+
+- [ ] Pass / fail / notes:
+
+### App swiped away; relaunch; location resumes
+
+1. Android: swipe Ayna from recents. The foreground-service notification
+   should remain (`killServiceOnDestroy: false`). Phone A still sees updates.
+2. iOS: swipe away. Background location indicator / updates should continue
+   if Always was granted.
+3. Relaunch. Roster loads from cache first, then live poll. Sharing status
+   matches the OS permission.
+
+- [ ] Pass / fail / notes:
+
+### Android aggressive battery saver
+
+1. Enable the OEM battery saver / "restrict background" for Ayna (Samsung,
+   Xiaomi, Huawei, or stock Adaptive Battery).
+2. Lock the phone for 15 minutes without opening the app.
+3. Note whether updates stop. If they stop, the roster on the other phone
+   must age to Stale rather than staying Fresh. Record the OEM and setting.
+
+- [ ] Pass / fail / notes:
+
+### 4-hour battery drain at Balanced accuracy
+
+1. Full charge. Note start percent.
+2. Join a group. Leave sharing on Balanced (the app default). Screen mostly
+   locked. Normal walking/idle mix.
+3. After 4 hours, note end percent and whether the member stayed visible.
+4. Target: still usable; record the drop. Do not treat this as passed until
+   measured on a physical phone.
+
+- [ ] Start % / end % / still updating? / notes:
+
+### 4-hour battery drain at High accuracy
+
+High accuracy is only used for I'm lost and Find. For this drain test, a
+debug build may temporarily set `LOCATION_ACCURACY` to High, or hold I'm
+lost / Find repeatedly. Prefer a dedicated test: set the constant to High,
+rebuild, run 4 hours, then restore Balanced.
+
+1. Same setup as Balanced.
+2. After 4 hours, compare the drop with the Balanced run.
+
+- [ ] Start % / end % / still updating? / notes:
+
+### Pause, RTL, delete-my-data (quick checks)
+
+- [ ] Pause sharing: other phones show **Paused**; the last pin does not jump.
+- [ ] Resume: updates start again.
+- [ ] Arabic language on welcome: close and reopen if asked; layout is RTL.
+- [ ] Leave group: confirm copy says data is deleted; the member disappears.
+- [ ] Privacy policy link opens `https://kasrahlabs.com/privacy`.

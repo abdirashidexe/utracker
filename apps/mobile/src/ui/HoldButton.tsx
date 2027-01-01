@@ -110,7 +110,10 @@ const styles = StyleSheet.create({
   },
   disabled: { opacity: 0.4 },
   fill: {
-    ...StyleSheet.absoluteFill,
+    position: "absolute",
+    top: 0,
+    bottom: 0,
+    start: 0,
     backgroundColor: "#990000",
   },
   labelWrap: {

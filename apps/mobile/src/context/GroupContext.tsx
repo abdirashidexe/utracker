@@ -15,9 +15,10 @@
  *  - Lost-alert retry and poll reconciliation
  *  - Push token registration
  *  - Leave (API call + cleanup + navigate)
+ *  - Pause / resume sharing
  */
 import { createContext, useCallback, useContext, useEffect, useRef, useState } from "react";
-import { Alert } from "react-native";
+import { Alert, AppState } from "react-native";
 import { useRouter, useFocusEffect } from "expo-router";
 import { addNetworkStateListener } from "expo-network";
 import { useTranslation } from "react-i18next";
@@ -25,12 +26,16 @@ import type { GetGroupResponse } from "@ayna/shared";
 import {
   loadGroupCache,
   saveGroupCache,
+  loadCachedAt,
   loadSharingMode,
+  savePaused,
+  saveSessionEndReason,
   clearSession,
   type SharingMode,
+  type SessionEndReason,
 } from "../session/storage";
 import { api, ApiError } from "../api/client";
-import { flush, loadLastSent } from "../location/queue";
+import { flush, loadLastSent, hasPendingFix } from "../location/queue";
 import { stopSharing, startForegroundHeartbeat } from "../location/sharing";
 import { POLL_MS } from "../config";
 import {
@@ -44,6 +49,7 @@ import {
 } from "../alerts/lost";
 import { sendFreshFix } from "../location/fresh";
 import { registerPushToken } from "../alerts/push";
+import { displayClock } from "../utils/clock";
 
 // ---------------------------------------------------------------------------
 // Context shape
@@ -58,6 +64,8 @@ export interface GroupContextValue {
   lastSentAt: number | null;
   /** Updated every 30 s – use for computing "X min ago" strings without calling Date.now() in render. */
   renderTime: number;
+  /** Server-aligned clock that keeps advancing while offline. */
+  clock: number;
   lostAlert: LostAlert | null;
   /** Shows an Alert confirmation and then calls doLeave() if confirmed. */
   leave: () => void;
@@ -66,6 +74,7 @@ export interface GroupContextValue {
   refreshLost: () => Promise<void>;
   /** Fetch GET /group immediately instead of waiting for the next poll. */
   refresh: () => Promise<void>;
+  setPaused: (paused: boolean) => Promise<void>;
 }
 
 const GroupContext = createContext<GroupContextValue | null>(null);
@@ -95,50 +104,70 @@ export function GroupProvider({ children }: { children: React.ReactNode }) {
   const [renderTime, setRenderTime] = useState(Date.now);
   const [lostAlert, setLostAlert] = useState<LostAlert | null>(null);
 
-  // Track whether we're already handling a 401/410 to avoid double-redirect.
   const leavingRef = useRef(false);
+
+  const clock = data
+    ? displayClock(data.server_time, cacheAge, renderTime)
+    : renderTime;
 
   const refreshLost = useCallback(async () => {
     setLostAlert(await loadLost());
   }, []);
 
-  // -------------------------------------------------------------------------
-  // renderTime ticker (every 30 s)
-  // -------------------------------------------------------------------------
+  const endSession = useCallback(
+    async (reason: SessionEndReason) => {
+      if (leavingRef.current) return;
+      leavingRef.current = true;
+      await saveSessionEndReason(reason);
+      await stopSharing();
+      await clearSession();
+      router.replace("/welcome");
+    },
+    [router],
+  );
+
+  const applyGroup = useCallback(async (result: GetGroupResponse, pollStartedAt: number) => {
+    if (result.group.trip_ends_at <= result.server_time) {
+      await endSession("trip_ended");
+      return false;
+    }
+    setData(result);
+    setIsOffline(false);
+    await saveGroupCache(result);
+    await savePaused(result.me.paused);
+    setCacheAge(Date.now());
+    const alert = await applyLostPoll(result.me.lost_at, pollStartedAt);
+    setLostAlert(alert);
+    return true;
+  }, [endSession]);
+
   useEffect(() => {
     const timer = setInterval(() => setRenderTime(Date.now()), 30_000);
     return () => clearInterval(timer);
   }, []);
 
-  // -------------------------------------------------------------------------
-  // Bootstrap: load cache + sharing mode on mount
-  // -------------------------------------------------------------------------
   useEffect(() => {
     void (async () => {
       const cache = await loadGroupCache();
       if (cache) {
         setData(cache);
-        setCacheAge(Date.now());
+        setCacheAge(await loadCachedAt());
+        await savePaused(cache.me.paused);
       }
       setSharingMode(await loadSharingMode());
       const ls = await loadLastSent();
       if (ls) setLastSentAt(ls.sentAt);
+      setHasPending(await hasPendingFix());
       setLostAlert(await loadLost());
       void registerPushToken();
     })();
   }, []);
 
-  // -------------------------------------------------------------------------
-  // Foreground heartbeat
-  // -------------------------------------------------------------------------
   useEffect(() => {
     const cleanup = startForegroundHeartbeat();
     return cleanup;
   }, []);
 
-  // -------------------------------------------------------------------------
-  // Reconnect flush
-  // -------------------------------------------------------------------------
   useEffect(() => {
     const sub = addNetworkStateListener((state) => {
       if (state.isConnected) {
@@ -151,9 +180,15 @@ export function GroupProvider({ children }: { children: React.ReactNode }) {
     return () => sub.remove();
   }, []);
 
-  // -------------------------------------------------------------------------
-  // Polling (while this layout is focused)
-  // -------------------------------------------------------------------------
+  useEffect(() => {
+    const sub = AppState.addEventListener("change", (state) => {
+      if (state === "active") {
+        void loadSharingMode().then(setSharingMode);
+      }
+    });
+    return () => sub.remove();
+  }, []);
+
   useFocusEffect(
     useCallback(() => {
       let timer: ReturnType<typeof setTimeout> | null = null;
@@ -165,28 +200,22 @@ export function GroupProvider({ children }: { children: React.ReactNode }) {
           await syncLost();
           const result = await api.getGroup();
           if (!alive) return;
-          setData(result);
-          setIsOffline(false);
-          await saveGroupCache(result);
-          setCacheAge(Date.now());
-          const alert = await applyLostPoll(result.me.lost_at, pollStartedAt);
-          if (alive) setLostAlert(alert);
+          const kept = await applyGroup(result, pollStartedAt);
+          if (!kept) return;
         } catch (err) {
           if (!alive) return;
-          if (err instanceof ApiError && (err.status === 401 || err.status === 410)) {
-            if (!leavingRef.current) {
-              leavingRef.current = true;
-              await stopSharing();
-              await clearSession();
-              router.replace("/welcome");
-            }
+          if (err instanceof ApiError && err.status === 401) {
+            await endSession("removed");
+            return;
+          }
+          if (err instanceof ApiError && err.status === 410) {
+            await endSession("trip_ended");
             return;
           }
           setIsOffline(true);
           if (alive) setLostAlert(await loadLost());
         }
 
-        // Drain queue after every poll attempt.
         try {
           await flush();
         } catch {
@@ -194,6 +223,7 @@ export function GroupProvider({ children }: { children: React.ReactNode }) {
         }
         const ls = await loadLastSent();
         if (ls) setLastSentAt(ls.sentAt);
+        if (alive) setHasPending(await hasPendingFix());
 
         if (alive) {
           timer = setTimeout(() => void poll(), POLL_MS);
@@ -205,35 +235,38 @@ export function GroupProvider({ children }: { children: React.ReactNode }) {
         alive = false;
         if (timer !== null) clearTimeout(timer);
       };
-    }, [router]),
+    }, [applyGroup, endSession]),
   );
 
-  // -------------------------------------------------------------------------
-  // Pending-fix checker (every 5 s)
-  // -------------------------------------------------------------------------
   useEffect(() => {
     const timer = setInterval(async () => {
+      setHasPending(await hasPendingFix());
       const ls = await loadLastSent();
-      setHasPending(ls === null);
       if (ls) setLastSentAt(ls.sentAt);
     }, 5_000);
     return () => clearInterval(timer);
   }, []);
 
-  // -------------------------------------------------------------------------
-  // Leave
-  // -------------------------------------------------------------------------
   const doLeave = useCallback(async () => {
     leavingRef.current = true;
     try {
       await api.deleteMe();
-    } catch {
-      // best-effort; still clear local session
+    } catch (err) {
+      if (err instanceof ApiError && err.status === 409) {
+        leavingRef.current = false;
+        Alert.alert(t("group.leave"), t("group.leaveNeedColeader"));
+        return;
+      }
+      if (!(err instanceof ApiError && (err.status === 401 || err.status === 410))) {
+        leavingRef.current = false;
+        Alert.alert(t("group.leave"), t("common.noNetwork"));
+        return;
+      }
     }
     await stopSharing();
     await clearSession();
     router.replace("/welcome");
-  }, [router]);
+  }, [router, t]);
 
   const leave = useCallback(() => {
     Alert.alert(t("group.leave"), t("group.leaveConfirm"), [
@@ -249,7 +282,6 @@ export function GroupProvider({ children }: { children: React.ReactNode }) {
   const startLost = useCallback(async () => {
     const alert = await beginLost();
     setLostAlert(alert);
-    // Alert first, then GPS: a high-accuracy fix can take a long time indoors.
     void syncLost().then((synced) => {
       setLostAlert(synced);
     });
@@ -275,29 +307,29 @@ export function GroupProvider({ children }: { children: React.ReactNode }) {
     const pollStartedAt = Date.now();
     try {
       const result = await api.getGroup();
-      setData(result);
-      setIsOffline(false);
-      await saveGroupCache(result);
-      setCacheAge(Date.now());
-      const alert = await applyLostPoll(result.me.lost_at, pollStartedAt);
-      setLostAlert(alert);
+      await applyGroup(result, pollStartedAt);
     } catch (err) {
-      if (err instanceof ApiError && (err.status === 401 || err.status === 410)) {
-        if (!leavingRef.current) {
-          leavingRef.current = true;
-          await stopSharing();
-          await clearSession();
-          router.replace("/welcome");
-        }
+      if (err instanceof ApiError && err.status === 401) {
+        await endSession("removed");
+        return;
+      }
+      if (err instanceof ApiError && err.status === 410) {
+        await endSession("trip_ended");
         return;
       }
       setIsOffline(true);
     }
-  }, [router]);
+  }, [applyGroup, endSession]);
 
-  // -------------------------------------------------------------------------
-  // Render
-  // -------------------------------------------------------------------------
+  const setPaused = useCallback(
+    async (paused: boolean) => {
+      await api.patchMe({ paused });
+      await savePaused(paused);
+      await refresh();
+    },
+    [refresh],
+  );
+
   return (
     <GroupContext.Provider
       value={{
@@ -308,12 +340,14 @@ export function GroupProvider({ children }: { children: React.ReactNode }) {
         hasPending,
         lastSentAt,
         renderTime,
+        clock,
         lostAlert,
         leave,
         startLost,
         resolveLost,
         refreshLost,
         refresh,
+        setPaused,
       }}
     >
       {children}

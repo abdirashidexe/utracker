@@ -15,9 +15,9 @@ import { SafeAreaView } from "react-native-safe-area-context";
 import { useRouter } from "expo-router";
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
-import { normalizeJoinCode } from "@ayna/shared";
 import type { GroupType } from "@ayna/shared";
 import { api } from "../api/client";
+import { userFacingError } from "../api/errors";
 import { saveToken, saveGroupCache } from "../session/storage";
 import { Button } from "../ui/Button";
 import { TextField } from "../ui/TextField";
@@ -37,9 +37,6 @@ export default function CreateScreen() {
   const [hotelAddressAr, setHotelAddressAr] = useState("");
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
-
-  // suppress unused import warning: normalizeJoinCode used in join.tsx
-  void normalizeJoinCode;
 
   const handleCreate = async () => {
     setError(null);
@@ -73,8 +70,7 @@ export default function CreateScreen() {
 
       router.replace("/disclosure");
     } catch (err) {
-      const msg = err instanceof Error ? err.message : t("common.error");
-      setError(msg);
+      setError(userFacingError(err, t));
     } finally {
       setLoading(false);
     }
@@ -160,6 +156,7 @@ export default function CreateScreen() {
           placeholder={t("create.phonePlaceholder")}
           keyboardType="phone-pad"
           maxLength={30}
+          style={{ writingDirection: "ltr" }}
         />
 
         {/* Hotel fields (optional) */}
@@ -179,6 +176,7 @@ export default function CreateScreen() {
           placeholder={t("create.hotel_name_arPlaceholder")}
           maxLength={120}
           autoCapitalize="none"
+          style={{ writingDirection: "rtl" }}
         />
 
         <TextField
@@ -198,6 +196,7 @@ export default function CreateScreen() {
           placeholder={t("create.hotel_address_arPlaceholder")}
           maxLength={255}
           autoCapitalize="none"
+          style={{ writingDirection: "rtl" }}
           multiline
         />
 

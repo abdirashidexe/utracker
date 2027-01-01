@@ -8,7 +8,7 @@
  * SPEC §7: touch targets ≥ 56 dp.
  */
 import { useEffect, useRef } from 'react';
-import { Modal, StyleSheet, Text, TouchableOpacity, View } from 'react-native';
+import { Linking, Modal, StyleSheet, Text, TouchableOpacity, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useTranslation } from 'react-i18next';
 import { CameraView, useCameraPermissions } from 'expo-camera';
@@ -62,6 +62,13 @@ export function ScannerModal({ visible, onScan, onClose }: Props) {
           <Text style={styles.permissionText}>
             {t('join.scanner_permission_denied')}
           </Text>
+          <TouchableOpacity
+            onPress={() => void Linking.openSettings()}
+            accessibilityRole="button"
+            style={styles.settingsBtn}
+          >
+            <Text style={styles.settingsText}>{t('group.openSettings')}</Text>
+          </TouchableOpacity>
         </View>
       );
     }
@@ -116,7 +123,7 @@ const styles = StyleSheet.create({
   closeBtn: {
     position: 'absolute',
     top: 56,
-    right: 16,
+    end: 16,
     zIndex: 10,
     width: 56,
     height: 56,
@@ -141,6 +148,18 @@ const styles = StyleSheet.create({
     color: '#fff',
     textAlign: 'center',
     lineHeight: 26,
+  },
+  settingsBtn: {
+    minHeight: 56,
+    marginTop: 16,
+    justifyContent: 'center',
+    paddingHorizontal: 16,
+  },
+  settingsText: {
+    fontSize: 18,
+    color: '#fff',
+    fontWeight: '600',
+    textDecorationLine: 'underline',
   },
   cameraContainer: {
     flex: 1,

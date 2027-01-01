@@ -23,6 +23,8 @@ interface Props {
   onMarkHere?: () => void;
   onUnmarkHere?: () => void;
   onRemove?: () => void;
+  onPromote?: () => void;
+  onDemote?: () => void;
   headcountActive?: boolean;
 }
 
@@ -47,6 +49,8 @@ export function MemberRow({
   onMarkHere,
   onUnmarkHere,
   onRemove,
+  onPromote,
+  onDemote,
   headcountActive = false,
 }: Props) {
   const { t } = useTranslation();
@@ -78,10 +82,10 @@ export function MemberRow({
               ? formatAge(member.position.fix_time, serverTime, t)
               : t("roster.never")}
             {member.position?.accuracy != null
-              ? `  ±${Math.round(member.position.accuracy)} m`
+              ? `  ${t("roster.accuracy", { metres: Math.round(member.position.accuracy) })}`
               : ""}
             {member.position?.battery_level != null
-              ? `  🔋 ${Math.round(member.position.battery_level * 100)}%`
+              ? `  ${t("roster.battery", { percent: Math.round(member.position.battery_level * 100) })}`
               : ""}
           </Text>
         ) : null}
@@ -151,6 +155,28 @@ export function MemberRow({
             accessibilityLabel={`${t("headcount.remove")} ${member.name}`}
           >
             <Text style={styles.actionText}>{t("headcount.remove")}</Text>
+          </TouchableOpacity>
+        ) : null}
+
+        {onPromote ? (
+          <TouchableOpacity
+            style={styles.actionBtn}
+            onPress={onPromote}
+            accessibilityRole="button"
+            accessibilityLabel={`${t("roster.promote")} ${member.name}`}
+          >
+            <Text style={styles.actionText}>{t("roster.promote")}</Text>
+          </TouchableOpacity>
+        ) : null}
+
+        {onDemote ? (
+          <TouchableOpacity
+            style={styles.actionBtn}
+            onPress={onDemote}
+            accessibilityRole="button"
+            accessibilityLabel={`${t("roster.demote")} ${member.name}`}
+          >
+            <Text style={styles.actionText}>{t("roster.demote")}</Text>
           </TouchableOpacity>
         ) : null}
       </View>

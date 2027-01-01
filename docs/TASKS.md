@@ -28,12 +28,10 @@
 - [x] **Phase 6 – Groups**
       Headcount and no-phone members.
 
-- [ ] **Phase 7 – Harden**
+- [x] **Phase 7 – Harden**
       Arabic + RTL pass, failure states, delete-my-data, privacy policy link.
-      DEVICE_QA.md scripts. `docs/STORE_READINESS.md`.
-      Offline roster: the cached `server_time` is frozen, so a green "Fresh"
-      member can stay green, and after a relaunch the offline banner can say
-      "Just now" for old data. Do not show a position as more current than it is.
+      DEVICE_QA.md scripts. `docs/STORE_READINESS.md`. Offline ages advance
+      from cached `server_time`. Ends with typecheck + lint + tests passing.
 
 ---
 
@@ -121,3 +119,19 @@ first EAS build; nothing else can proceed without them.
 9. **Phase 6 server redeploy**
    - Pull and restart the VPS before testing headcount or no-phone members.
      The live server still has the Phase 5 schema until you do.
+
+10. **Phase 7 server redeploy**
+    - Pull and restart the VPS. Paused members' position uploads are ignored
+      on the Phase 7 server.
+
+11. **Privacy policy page**
+    - Publish `https://kasrahlabs.com/privacy` (see `docs/STORE_READINESS.md`).
+      The app already links to that URL.
+
+12. **Native locale strings (next EAS build)**
+    - iOS/Android permission text in Arabic ships only after a new EAS build.
+    - Have a native speaker review `docs/ARABIC.md`.
+
+13. **App Review demo code**
+    - Seed the review server and paste the live join code into
+      `docs/STORE_READINESS.md`.

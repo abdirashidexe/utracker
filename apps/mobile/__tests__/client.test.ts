@@ -98,6 +98,14 @@ test("omits Authorization header on unauthenticated requests (createGroup)", asy
 // ApiError
 // ---------------------------------------------------------------------------
 
+test("throws ApiError status 0 when fetch fails", async () => {
+  mockFetch.mockRejectedValue(new TypeError("Network request failed"));
+  await expect(api.getGroup()).rejects.toMatchObject({
+    name: "ApiError",
+    status: 0,
+  });
+});
+
 test("throws ApiError with correct status on 404", async () => {
   mockFetch.mockReturnValue(err(404, { error: "Not found" }));
   await expect(api.getGroup()).rejects.toMatchObject({
