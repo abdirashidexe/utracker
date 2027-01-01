@@ -44,6 +44,9 @@ async function request(
 ): Promise<unknown> {
   const headers: Record<string, string> = {
     'Content-Type': 'application/json',
+    // Bypass the ngrok browser-warning interstitial page in dev tunnels.
+    // This header is a no-op on any real server.
+    'ngrok-skip-browser-warning': 'any',
   };
 
   if (authed) {
@@ -61,6 +64,18 @@ async function request(
   });
 
   if (res.status === 204) return undefined;
+
+  // Only attempt JSON parsing when the response actually claims to be JSON.
+  // Any proxy or tunnel that returns an HTML error page (Content-Type: text/html)
+  // would otherwise throw "JSON Parse error: Unexpected character: <".
+  const contentType = res.headers.get('content-type') ?? '';
+  if (!contentType.includes('application/json')) {
+    if (!res.ok) {
+      const text = await res.text();
+      throw new ApiError(res.status, `HTTP ${res.status}: ${text.slice(0, 200)}`);
+    }
+    return undefined;
+  }
 
   const data = await res.json() as unknown;
 

@@ -67,18 +67,20 @@ export function ScannerModal({ visible, onScan, onClose }: Props) {
     }
 
     // Permission granted – show camera.
+    // CameraView does not support children, so the reticle is overlaid via
+    // absolute positioning in a sibling View.
     return (
-      <CameraView
-        style={styles.camera}
-        facing="back"
-        barcodeScannerSettings={{ barcodeTypes: ['qr'] }}
-        onBarcodeScanned={handleBarcode}
-      >
-        {/* Scanning reticle */}
-        <View style={styles.reticleWrapper}>
+      <View style={styles.cameraContainer}>
+        <CameraView
+          style={styles.camera}
+          facing="back"
+          barcodeScannerSettings={{ barcodeTypes: ['qr'] }}
+          onBarcodeScanned={handleBarcode}
+        />
+        <View style={styles.reticleOverlay} pointerEvents="none">
           <View style={styles.reticle} />
         </View>
-      </CameraView>
+      </View>
     );
   };
 
@@ -140,11 +142,14 @@ const styles = StyleSheet.create({
     textAlign: 'center',
     lineHeight: 26,
   },
+  cameraContainer: {
+    flex: 1,
+  },
   camera: {
     flex: 1,
   },
-  reticleWrapper: {
-    flex: 1,
+  reticleOverlay: {
+    ...StyleSheet.absoluteFill,
     justifyContent: 'center',
     alignItems: 'center',
   },
