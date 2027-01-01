@@ -53,6 +53,7 @@ async function request(
     }
   }
 
+  console.log('[api]', method, `${API_URL}${path}`);
   const res = await fetch(`${API_URL}${path}`, {
     method,
     headers,

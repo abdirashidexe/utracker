@@ -29,6 +29,7 @@ export function createApp({
 
   app.use(express.json());
   app.use(express.urlencoded({ extended: false }));
+  app.use((req, _res, next) => { console.log(`[req] ${req.method} ${req.url}`); next(); });
 
   const limiter = rateLimiter ?? new JoinRateLimiter();
 

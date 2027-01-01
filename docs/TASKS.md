@@ -17,7 +17,7 @@
   sharing, offline queue – shown on a bare list screen.
   _QA gate: two locked phones on mobile data keep updating._
 
-- [ ] **Phase 4 – Real UI**
+- [x] **Phase 4 – Real UI**
   *(App must be runnable after this phase.)*
   Onboarding, QR, roster, statuses, map.
 

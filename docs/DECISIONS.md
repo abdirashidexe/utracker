@@ -4,6 +4,73 @@ Entries are newest-first. Hard-to-undo decisions are tagged **REVIEW**.
 
 ---
 
+## Phase 4 – Real UI
+
+### GroupContext owns all data-fetching; both tabs consume it
+**What:** `GroupProvider` (rendered in `group/_layout.tsx`) owns the polling
+loop, offline-cache, foreground heartbeat and reconnect flush.  Both the
+Roster and Map tabs consume the same data via `useGroupContext()`.
+**Why:** Avoids two independent `GET /group` calls (one per tab) which would
+double API load and produce inconsistent member lists between tabs.
+**How to undo:** Move the polling logic back into each screen and remove
+`GroupContext.tsx`.
+
+---
+
+### Tab routing via Expo Router directory `group/`
+**What:** `apps/mobile/src/app/group.tsx` is deleted and replaced with a
+`group/` directory containing `_layout.tsx` (Tabs), `index.tsx` (Roster),
+and `map.tsx` (Map).  The existing `/group` redirect in `disclosure.tsx` and
+`index.tsx` is unchanged.
+**Why:** Expo Router resolves `/group` → `group/index.tsx` when a `group/`
+directory exists, so no routing changes are needed elsewhere.
+**How to undo:** Delete the `group/` directory, restore `group.tsx` and
+flatten all the logic back into a single screen.
+
+---
+
+### Map markers are custom colored circles, not pin images
+**What:** Each member marker on the map is a small `View` with a status color
+as `backgroundColor`, not the default map pin or a custom image asset.
+**Why:** Status color is the only strong color (SPEC §7).  Colored circles
+communicate status at a glance with no extra assets.  The default map pin
+carries no status information.
+**How to undo:** Replace the custom `View` with `<Marker image={...}>` or
+`pinColor` prop and a separate legend.
+
+---
+
+### Tour-member "I'm Lost" button shown disabled in Phase 4
+**What:** The simplified Tour-member home shows a disabled "I'm lost" button
+as a placeholder.  Phase 5 wires up the actual alert flow.
+**Why:** Hiding the button entirely in Phase 4 would mean adding it from
+scratch in Phase 5 and testing its positioning alongside the rest of the UI.
+Showing it disabled now locks in the layout and lets Phase 5 just enable it.
+**How to undo:** Remove the disabled button from `group/index.tsx`.
+
+---
+
+### Hotel fields added to create form
+**What:** The four hotel fields (`hotel_name`, `hotel_name_ar`,
+`hotel_address`, `hotel_address_ar`) are now visible in `create.tsx`.
+**Why:** Deferred from Phase 3 (see Phase 3 decision "Hotel fields deferred
+to Phase 4") – the schema and server already support them; Phase 4 is the
+first phase that displays hotel data (roster header, tour-member home).
+**How to undo:** Remove the four TextField components and reset all four
+fields to `null` in the API call.
+
+---
+
+### Status utilities extracted to `src/utils/member.ts`
+**What:** `computeStatus`, `sortMembers`, `rosterSummary`, `STATUS_COLORS`
+and `STATUS_ICONS` live in a file with no React imports.
+**Why:** Enables pure-function Jest tests (no renderer needed).  The Phase 3
+inline helpers in `group.tsx` were not tested; the extracted utilities are
+fully covered by `member.test.ts`.
+**How to undo:** Inline the helpers back into each screen component.
+
+---
+
 ## Phase 3 – Prove location
 
 ### Custom entry point for background task registration

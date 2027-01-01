@@ -1,0 +1,184 @@
+/**
+ * Tests for member status utilities.
+ * No React rendering – plain Jest with jest-expo preset.
+ */
+import type { MemberView } from '@ayna/shared';
+import { STALE_THRESHOLD_MS, AGING_THRESHOLD_MS } from '@ayna/shared';
+import {
+  computeStatus,
+  sortMembers,
+  rosterSummary,
+  STATUS_COLORS,
+  STATUS_ICONS,
+} from './member';
+
+// ---------------------------------------------------------------------------
+// Test helpers
+// ---------------------------------------------------------------------------
+
+const NOW = 1_700_000_000_000; // arbitrary fixed time
+
+function makeMember(overrides: Partial<MemberView> & { id: number }): MemberView {
+  return {
+    id: overrides.id,
+    name: overrides.name ?? `Member ${overrides.id}`,
+    phone: overrides.phone ?? '+1234567890',
+    role: overrides.role ?? 'member',
+    paused: overrides.paused ?? false,
+    background_allowed: overrides.background_allowed ?? true,
+    position: overrides.position !== undefined ? overrides.position : null,
+  };
+}
+
+function withPosition(fixAgeMs: number): MemberView['position'] {
+  return {
+    lat: 21.4225,
+    lng: 39.8262,
+    accuracy: 10,
+    altitude: null,
+    battery_level: 0.8,
+    fix_time: NOW - fixAgeMs,
+    received_at: NOW - fixAgeMs + 500,
+  };
+}
+
+// ---------------------------------------------------------------------------
+// computeStatus
+// ---------------------------------------------------------------------------
+
+describe('computeStatus', () => {
+  it('returns no_location when position is null', () => {
+    const m = makeMember({ id: 1, position: null });
+    expect(computeStatus(m, NOW)).toBe('no_location');
+  });
+
+  it('returns paused when member is paused (even with a fresh position)', () => {
+    const m = makeMember({ id: 2, paused: true, position: withPosition(0) });
+    expect(computeStatus(m, NOW)).toBe('paused');
+  });
+
+  it('returns fresh for a position 1 minute old', () => {
+    const m = makeMember({ id: 3, position: withPosition(60_000) });
+    expect(computeStatus(m, NOW)).toBe('fresh');
+  });
+
+  it('returns fresh at exactly AGING_THRESHOLD_MS - 1 ms', () => {
+    const m = makeMember({ id: 4, position: withPosition(AGING_THRESHOLD_MS - 1) });
+    expect(computeStatus(m, NOW)).toBe('fresh');
+  });
+
+  it('returns aging at exactly AGING_THRESHOLD_MS', () => {
+    const m = makeMember({ id: 5, position: withPosition(AGING_THRESHOLD_MS) });
+    expect(computeStatus(m, NOW)).toBe('aging');
+  });
+
+  it('returns aging for a 10-minute-old position', () => {
+    const m = makeMember({ id: 6, position: withPosition(10 * 60_000) });
+    expect(computeStatus(m, NOW)).toBe('aging');
+  });
+
+  it('returns stale at exactly STALE_THRESHOLD_MS', () => {
+    const m = makeMember({ id: 7, position: withPosition(STALE_THRESHOLD_MS) });
+    expect(computeStatus(m, NOW)).toBe('stale');
+  });
+
+  it('returns stale for a 30-minute-old position', () => {
+    const m = makeMember({ id: 8, position: withPosition(30 * 60_000) });
+    expect(computeStatus(m, NOW)).toBe('stale');
+  });
+});
+
+// ---------------------------------------------------------------------------
+// STATUS_COLORS and STATUS_ICONS
+// ---------------------------------------------------------------------------
+
+describe('STATUS_COLORS', () => {
+  it('has a color for every StatusKey', () => {
+    const keys: string[] = ['fresh', 'aging', 'stale', 'paused', 'no_location'];
+    for (const key of keys) {
+      expect(STATUS_COLORS[key as keyof typeof STATUS_COLORS]).toBeDefined();
+    }
+  });
+});
+
+describe('STATUS_ICONS', () => {
+  it('has an icon for every StatusKey', () => {
+    const keys: string[] = ['fresh', 'aging', 'stale', 'paused', 'no_location'];
+    for (const key of keys) {
+      expect(STATUS_ICONS[key as keyof typeof STATUS_ICONS]).toBeDefined();
+    }
+  });
+});
+
+// ---------------------------------------------------------------------------
+// sortMembers
+// ---------------------------------------------------------------------------
+
+describe('sortMembers', () => {
+  it('sorts stale before aging before fresh', () => {
+    const stale = makeMember({ id: 1, name: 'C', position: withPosition(STALE_THRESHOLD_MS + 1) });
+    const aging = makeMember({ id: 2, name: 'B', position: withPosition(AGING_THRESHOLD_MS + 1) });
+    const fresh = makeMember({ id: 3, name: 'A', position: withPosition(60_000) });
+
+    const sorted = sortMembers([fresh, aging, stale], NOW);
+    expect(sorted[0].id).toBe(1); // stale
+    expect(sorted[1].id).toBe(2); // aging
+    expect(sorted[2].id).toBe(3); // fresh
+  });
+
+  it('sorts alphabetically within the same status', () => {
+    const a = makeMember({ id: 1, name: 'Zara', position: withPosition(60_000) });
+    const b = makeMember({ id: 2, name: 'Ahmed', position: withPosition(60_000) });
+    const c = makeMember({ id: 3, name: 'Mohammed', position: withPosition(60_000) });
+
+    const sorted = sortMembers([a, b, c], NOW);
+    expect(sorted.map((m) => m.name)).toEqual(['Ahmed', 'Mohammed', 'Zara']);
+  });
+
+  it('does not mutate the input array', () => {
+    const m1 = makeMember({ id: 1, position: withPosition(STALE_THRESHOLD_MS + 1) });
+    const m2 = makeMember({ id: 2, position: withPosition(60_000) });
+    const original = [m2, m1];
+
+    sortMembers(original, NOW);
+    expect(original[0].id).toBe(2); // unchanged
+  });
+});
+
+// ---------------------------------------------------------------------------
+// rosterSummary
+// ---------------------------------------------------------------------------
+
+describe('rosterSummary', () => {
+  it('counts only members seen in the last 5 min', () => {
+    const fresh1 = makeMember({ id: 1, position: withPosition(60_000) });
+    const fresh2 = makeMember({ id: 2, position: withPosition(2 * 60_000) });
+    const aging = makeMember({ id: 3, position: withPosition(AGING_THRESHOLD_MS + 1) });
+    const noLoc = makeMember({ id: 4, position: null });
+
+    const { seen, total } = rosterSummary([fresh1, fresh2, aging, noLoc], NOW);
+    expect(seen).toBe(2);
+    expect(total).toBe(4);
+  });
+
+  it('excludes paused members from seen count', () => {
+    const m = makeMember({ id: 1, paused: true, position: withPosition(60_000) });
+    const { seen } = rosterSummary([m], NOW);
+    expect(seen).toBe(0);
+  });
+
+  it('returns 0/0 for empty array', () => {
+    const { seen, total } = rosterSummary([], NOW);
+    expect(seen).toBe(0);
+    expect(total).toBe(0);
+  });
+
+  it('returns total=n and seen=n when all members are fresh', () => {
+    const members = [1, 2, 3].map((id) =>
+      makeMember({ id, position: withPosition(30_000) }),
+    );
+    const { seen, total } = rosterSummary(members, NOW);
+    expect(seen).toBe(3);
+    expect(total).toBe(3);
+  });
+});

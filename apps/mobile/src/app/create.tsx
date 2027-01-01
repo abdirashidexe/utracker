@@ -2,8 +2,7 @@
  * Create-group form.
  *
  * Fields: group name, type (Family / Tour), trip length in days,
- * creator name and phone number.
- * Hotel fields wait for Phase 4.
+ * creator name, phone number, and optional hotel name/address (EN + AR).
  */
 import {
   ScrollView,
@@ -32,6 +31,10 @@ export default function CreateScreen() {
   const [days, setDays] = useState(14);
   const [name, setName] = useState("");
   const [phone, setPhone] = useState("");
+  const [hotelName, setHotelName] = useState("");
+  const [hotelNameAr, setHotelNameAr] = useState("");
+  const [hotelAddress, setHotelAddress] = useState("");
+  const [hotelAddressAr, setHotelAddressAr] = useState("");
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
@@ -54,10 +57,10 @@ export default function CreateScreen() {
         trip_ends_at,
         creator_name: name.trim(),
         creator_phone: phone.trim(),
-        hotel_name: null,
-        hotel_name_ar: null,
-        hotel_address: null,
-        hotel_address_ar: null,
+        hotel_name: hotelName.trim() || null,
+        hotel_name_ar: hotelNameAr.trim() || null,
+        hotel_address: hotelAddress.trim() || null,
+        hotel_address_ar: hotelAddressAr.trim() || null,
       });
 
       await saveToken(result.token);
@@ -157,6 +160,45 @@ export default function CreateScreen() {
           placeholder={t("create.phonePlaceholder")}
           keyboardType="phone-pad"
           maxLength={30}
+        />
+
+        {/* Hotel fields (optional) */}
+        <TextField
+          label={t("create.hotel_name")}
+          value={hotelName}
+          onChangeText={setHotelName}
+          placeholder={t("create.hotel_namePlaceholder")}
+          maxLength={120}
+          autoCapitalize="words"
+        />
+
+        <TextField
+          label={t("create.hotel_name_ar")}
+          value={hotelNameAr}
+          onChangeText={setHotelNameAr}
+          placeholder={t("create.hotel_name_arPlaceholder")}
+          maxLength={120}
+          autoCapitalize="none"
+        />
+
+        <TextField
+          label={t("create.hotel_address")}
+          value={hotelAddress}
+          onChangeText={setHotelAddress}
+          placeholder={t("create.hotel_addressPlaceholder")}
+          maxLength={255}
+          autoCapitalize="words"
+          multiline
+        />
+
+        <TextField
+          label={t("create.hotel_address_ar")}
+          value={hotelAddressAr}
+          onChangeText={setHotelAddressAr}
+          placeholder={t("create.hotel_address_arPlaceholder")}
+          maxLength={255}
+          autoCapitalize="none"
+          multiline
         />
 
         {error ? <Text style={styles.errorText}>{error}</Text> : null}

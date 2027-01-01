@@ -20,6 +20,14 @@
     "yourNamePlaceholder": "مثال: أحمد الراشدي",
     "phone": "رقم الهاتف",
     "phonePlaceholder": "+966 5xx xxx xxxx",
+    "hotel_name": "اسم الفندق (اختياري)",
+    "hotel_namePlaceholder": "مثال: هيلتون مكة",
+    "hotel_name_ar": "اسم الفندق بالعربية (اختياري)",
+    "hotel_name_arPlaceholder": "مثال: هيلتون مكة",
+    "hotel_address": "عنوان الفندق (اختياري)",
+    "hotel_addressPlaceholder": "مثال: طريق إبراهيم الخليل، مكة",
+    "hotel_address_ar": "عنوان الفندق بالعربية (اختياري)",
+    "hotel_address_arPlaceholder": "مثال: طريق إبراهيم الخليل، مكة",
     "button": "إنشاء المجموعة"
   },
   "join": {
@@ -30,7 +38,9 @@
     "yourNamePlaceholder": "مثال: أحمد الراشدي",
     "phone": "رقم الهاتف",
     "phonePlaceholder": "+966 5xx xxx xxxx",
-    "button": "الانضمام"
+    "button": "الانضمام",
+    "scan_qr": "مسح رمز QR",
+    "scanner_permission_denied": "تم رفض الوصول إلى الكاميرا. يرجى تفعيله في الإعدادات لمسح رموز QR."
   },
   "disclosure": {
     "title": "قبل مشاركة موقعك",
@@ -71,6 +81,32 @@
     "aging": "يتقادم",
     "fresh": "حديث",
     "foregroundOnly": "يتحدث فقط أثناء فتح التطبيق"
+  },
+  "roster": {
+    "summary": "{{seen}} من أصل {{total}} شوهدوا في آخر 5 دقائق",
+    "summary_all": "جميع {{total}} شوهدوا في آخر 5 دقائق",
+    "status_fresh": "حديث",
+    "status_aging": "يتقادم",
+    "status_stale": "قديم",
+    "status_paused": "متوقف مؤقتًا",
+    "status_no_location": "لا موقع بعد",
+    "status_no_phone": "لا هاتف",
+    "call": "اتصال",
+    "just_now": "الآن",
+    "minutes_ago": "منذ {{count}} دقيقة",
+    "never": "لم يُشاهَد",
+    "your_leader": "قائدك",
+    "meeting_point_none": "لم يُحدَّد نقطة التجمع بعد",
+    "im_lost_stub": "لقد ضللت",
+    "show_qr": "عرض رمز QR",
+    "close_qr": "إغلاق",
+    "me_label": "أنت",
+    "tab_roster": "الأعضاء",
+    "tab_map": "الخريطة"
+  },
+  "map": {
+    "no_positions": "لا توجد مواقع متاحة بعد",
+    "last_seen": "آخر ظهور {{time}}"
   },
   "common": {
     "loading": "جارٍ التحميل…",

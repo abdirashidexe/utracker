@@ -20,6 +20,14 @@
     "yourNamePlaceholder": "e.g. Ahmed Al-Rashidi",
     "phone": "Phone number",
     "phonePlaceholder": "+966 5xx xxx xxxx",
+    "hotel_name": "Hotel name (optional)",
+    "hotel_namePlaceholder": "e.g. Hilton Makkah Convention",
+    "hotel_name_ar": "Hotel name in Arabic (optional)",
+    "hotel_name_arPlaceholder": "مثال: هيلتون مكة",
+    "hotel_address": "Hotel address (optional)",
+    "hotel_addressPlaceholder": "e.g. Ibrahim Al Khalil Rd, Makkah",
+    "hotel_address_ar": "Hotel address in Arabic (optional)",
+    "hotel_address_arPlaceholder": "مثال: طريق إبراهيم الخليل، مكة",
     "button": "Create group"
   },
   "join": {
@@ -30,7 +38,9 @@
     "yourNamePlaceholder": "e.g. Ahmed Al-Rashidi",
     "phone": "Phone number",
     "phonePlaceholder": "+966 5xx xxx xxxx",
-    "button": "Join group"
+    "button": "Join group",
+    "scan_qr": "Scan QR code",
+    "scanner_permission_denied": "Camera access denied. Please enable it in Settings to scan QR codes."
   },
   "disclosure": {
     "title": "Before sharing your location",
@@ -71,6 +81,32 @@
     "aging": "Aging",
     "fresh": "Fresh",
     "foregroundOnly": "Updates only while app open"
+  },
+  "roster": {
+    "summary": "{{seen}} of {{total}} seen in the last 5 min",
+    "summary_all": "All {{total}} seen in the last 5 min",
+    "status_fresh": "Fresh",
+    "status_aging": "Aging",
+    "status_stale": "Stale",
+    "status_paused": "Paused",
+    "status_no_location": "No location yet",
+    "status_no_phone": "No phone",
+    "call": "Call",
+    "just_now": "Just now",
+    "minutes_ago": "{{count}} min ago",
+    "never": "Never",
+    "your_leader": "Your leader",
+    "meeting_point_none": "No meeting point set",
+    "im_lost_stub": "I'm lost",
+    "show_qr": "Show QR code",
+    "close_qr": "Close",
+    "me_label": "You",
+    "tab_roster": "Roster",
+    "tab_map": "Map"
+  },
+  "map": {
+    "no_positions": "No positions available yet",
+    "last_seen": "Last seen {{time}}"
   },
   "common": {
     "loading": "Loading…",

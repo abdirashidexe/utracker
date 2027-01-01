@@ -104,7 +104,7 @@ export default ({ config }: ConfigContext): ExpoConfig => ({
   },
   extra: {
     eas: {
-      projectId: process.env.EAS_PROJECT_ID,
+      projectId: process.env.EAS_PROJECT_ID || "16ef753b-bb0c-469a-8fa2-619604e537b5",
     },
   },
 });

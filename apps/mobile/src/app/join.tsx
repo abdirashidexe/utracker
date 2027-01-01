@@ -3,6 +3,7 @@
  *
  * Fields: 8-character join code, your name, phone.
  * The code is normalised (strip spaces/dashes, uppercase) before submission.
+ * A "Scan QR code" button opens the camera scanner to fill the code field.
  */
 import { ScrollView, StyleSheet, Text } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
@@ -14,6 +15,7 @@ import { api } from "../api/client";
 import { saveToken, saveGroupCache } from "../session/storage";
 import { Button } from "../ui/Button";
 import { TextField } from "../ui/TextField";
+import { ScannerModal } from "../ui/ScannerModal";
 
 export default function JoinScreen() {
   const { t } = useTranslation();
@@ -24,6 +26,7 @@ export default function JoinScreen() {
   const [phone, setPhone] = useState("");
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [scannerVisible, setScannerVisible] = useState(false);
 
   const handleJoin = async () => {
     setError(null);
@@ -57,6 +60,10 @@ export default function JoinScreen() {
     }
   };
 
+  const handleScan = (scannedCode: string) => {
+    setCode(normalizeJoinCode(scannedCode));
+  };
+
   return (
     <SafeAreaView style={styles.safe}>
       <ScrollView
@@ -64,6 +71,14 @@ export default function JoinScreen() {
         keyboardShouldPersistTaps="handled"
       >
         <Text style={styles.title}>{t("join.title")}</Text>
+
+        {/* Scan QR button */}
+        <Button
+          label={t("join.scan_qr")}
+          onPress={() => setScannerVisible(true)}
+          variant="secondary"
+          style={styles.scanBtn}
+        />
 
         <TextField
           label={t("join.code")}
@@ -108,6 +123,12 @@ export default function JoinScreen() {
           variant="secondary"
         />
       </ScrollView>
+
+      <ScannerModal
+        visible={scannerVisible}
+        onScan={handleScan}
+        onClose={() => setScannerVisible(false)}
+      />
     </SafeAreaView>
   );
 }
@@ -121,6 +142,7 @@ const styles = StyleSheet.create({
     color: "#000",
     marginBottom: 24,
   },
+  scanBtn: { marginBottom: 16 },
   errorText: { color: "#c00", fontSize: 16, marginBottom: 12 },
   submitBtn: { marginTop: 8, marginBottom: 12 },
 });
