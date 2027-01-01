@@ -33,6 +33,23 @@ export class ApiError extends Error {
 }
 
 // ---------------------------------------------------------------------------
+// Human-readable messages for non-JSON error responses (proxies, tunnels, …)
+// ---------------------------------------------------------------------------
+
+function apiErrorMessage(status: number): string {
+  if (status === 0 || status >= 500) {
+    return 'Cannot reach the server. Check that the server and tunnel are running.';
+  }
+  if (status === 404) {
+    return 'Server not found (HTTP 404). Check that EXPO_PUBLIC_API_URL in .env is current.';
+  }
+  if (status === 401 || status === 403) {
+    return 'Not authorised.';
+  }
+  return `Unexpected server response (HTTP ${status}).`;
+}
+
+// ---------------------------------------------------------------------------
 // Core request helper
 // ---------------------------------------------------------------------------
 
@@ -71,8 +88,10 @@ async function request(
   const contentType = res.headers.get('content-type') ?? '';
   if (!contentType.includes('application/json')) {
     if (!res.ok) {
-      const text = await res.text();
-      throw new ApiError(res.status, `HTTP ${res.status}: ${text.slice(0, 200)}`);
+      // Log the raw body for debugging but don't surface HTML to the user.
+      const body = await res.text();
+      console.warn(`[api] non-JSON error ${res.status}:`, body.slice(0, 400));
+      throw new ApiError(res.status, apiErrorMessage(res.status));
     }
     return undefined;
   }
